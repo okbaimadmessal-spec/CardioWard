@@ -50,7 +50,9 @@ data class WardFilterState(
 data class WardOverviewUiState(
     val filterState: WardFilterState = WardFilterState(),
     val filteredCharts: List<PatientCompleteChart> = emptyList(),
+    val allInpatientCharts: List<PatientCompleteChart> = emptyList(),
     val ambulatoryCharts: List<PatientCompleteChart> = emptyList(),
+    val recentPatientIds: List<String> = emptyList(),
     val availablePhysicians: List<String> = emptyList(),
     val activeCount: Int = 0,
     val dischargedCount: Int = 0,
@@ -65,6 +67,7 @@ class CardioWardViewModel @Inject constructor(
 
     private val _filterState = MutableStateFlow(WardFilterState())
     private val _selectedPatientId = MutableStateFlow<String?>(null)
+    private val _recentPatientIds = MutableStateFlow<List<String>>(emptyList())
     private val _exportBannerMessage = MutableStateFlow<String?>(null)
 
     val selectedPatientId: StateFlow<String?> = _selectedPatientId.asStateFlow()
@@ -72,8 +75,9 @@ class CardioWardViewModel @Inject constructor(
     val wardOverviewState: StateFlow<WardOverviewUiState> = combine(
         repository.observeAllCharts(),
         _filterState,
-        _exportBannerMessage
-    ) { allCharts, filter, exportMsg ->
+        _exportBannerMessage,
+        _recentPatientIds
+    ) { allCharts, filter, exportMsg, recentIds ->
         val inpatients = allCharts.filterNot { it.patient.isAmbulatoryOutpatient }
         val ambulatories = allCharts.filter { it.patient.isAmbulatoryOutpatient }
         val physicians = allCharts.map { it.patient.attendingPhysician }.distinct().sorted()
@@ -102,7 +106,9 @@ class CardioWardViewModel @Inject constructor(
         WardOverviewUiState(
             filterState = filter,
             filteredCharts = filtered,
+            allInpatientCharts = inpatients,
             ambulatoryCharts = ambulatories,
+            recentPatientIds = recentIds,
             availablePhysicians = physicians,
             activeCount = inpatients.count { !it.patient.isDischarged },
             dischargedCount = inpatients.count { it.patient.isDischarged },
@@ -156,29 +162,38 @@ class CardioWardViewModel @Inject constructor(
 
     fun selectPatient(patientId: String?) {
         _selectedPatientId.value = patientId
+        if (patientId != null) {
+            _recentPatientIds.update { current ->
+                (listOf(patientId) + current.filterNot { it == patientId }).take(5)
+            }
+        }
     }
 
     fun savePatient(patient: PatientEntity) {
         viewModelScope.launch {
             repository.upsertPatient(patient)
+            _exportBannerMessage.value = "Enregistré localement"
         }
     }
 
     fun saveEchoReport(echoReport: EchoReportEntity) {
         viewModelScope.launch {
             repository.recordEchoReport(echoReport)
+            _exportBannerMessage.value = "Enregistré localement"
         }
     }
 
     fun saveLabResult(patient: PatientEntity, labResult: LabResultEntity) {
         viewModelScope.launch {
             repository.recordLabResult(patient, labResult)
+            _exportBannerMessage.value = "Enregistré localement"
         }
     }
 
     fun saveClinicalNote(note: ClinicalNoteEntity) {
         viewModelScope.launch {
             repository.upsertClinicalNote(note)
+            _exportBannerMessage.value = "Enregistré localement"
         }
     }
 

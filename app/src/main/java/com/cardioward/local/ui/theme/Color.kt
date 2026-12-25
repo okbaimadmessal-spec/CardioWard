@@ -6,58 +6,67 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
 // ============================================================================
-// CardioWard Modern Clinical Palette — "Cardiology Crimson & Deep Slate"
+// CardioWard Prototype Clinical Palette — "Clinical Teal & Deep Navy"
+// Matches approved prototype: Teal #0F766E, Navy #0B2A4A, Background #F6F8F7
 // ============================================================================
 
-// Primary: Vibrant Cardio-Crimson
-val CardioCrimsonLight = Color(0xFFE11D48)
-val CardioCrimsonDark = Color(0xFFFB7185)
-val CardioRoseContainerLight = Color(0xFFFFE4E6)
-val CardioRoseContainerDark = Color(0xFF4C0519)
-val CardioOnRoseContainerLight = Color(0xFF881337)
-val CardioOnRoseContainerDark = Color(0xFFFFE4E6)
+// Primary: Clinical Teal (#0F766E)
+val CardioTealLight = Color(0xFF0F766E)
+val CardioTealDark = Color(0xFF2DD4BF)
+val CardioTealContainerLight = Color(0xFFCCFBF1)
+val CardioTealContainerDark = Color(0xFF134E4A)
+val CardioOnTealContainerLight = Color(0xFF0F766E)
+val CardioOnTealContainerDark = Color(0xFFCCFBF1)
 
-// Secondary: Clinical Teal
-val ClinicalTealLight = Color(0xFF0D9488)
-val ClinicalTealDark = Color(0xFF2DD4BF)
-val ClinicalTealContainerLight = Color(0xFFCCFBF1)
-val ClinicalTealContainerDark = Color(0xFF042F2E)
-val ClinicalOnTealContainerLight = Color(0xFF134E4A)
-val ClinicalOnTealContainerDark = Color(0xFFCCFBF1)
+// Secondary: Clinical Info Blue (#0369A1)
+val ClinicalInfoLight = Color(0xFF0369A1)
+val ClinicalInfoDark = Color(0xFF38BDF8)
+val ClinicalInfoContainerLight = Color(0xFFE0F2FE)
+val ClinicalInfoContainerDark = Color(0xFF082F49)
+val ClinicalOnInfoContainerLight = Color(0xFF0369A1)
+val ClinicalOnInfoContainerDark = Color(0xFFE0F2FE)
 
-// Tertiary / Ink: Deep Slate
-val DeepSlateLight = Color(0xFF0F172A)
+// Tertiary / Header Navy (#0B2A4A)
+val NavyHeader = Color(0xFF0B2A4A)
+val NavyHeaderElevated = Color(0xFF12365C)
+val DeepSlateLight = Color(0xFF0B2A4A)
 val DeepSlateDark = Color(0xFFE2E8F0)
 val SlateContainerLight = Color(0xFFE2E8F0)
 val SlateContainerDark = Color(0xFF1E293B)
 
 // Light Surfaces
-val LightBackground = Color(0xFFF8FAFC)
+val LightBackground = Color(0xFFF6F8F7)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFF1F5F9)
-val LightOutline = Color(0xFFE2E8F0)
+val LightSurfaceVariant = Color(0xFFEFF3F2)
+val LightOutline = Color(0xFFD9E2E0)
 val LightOutlineVariant = Color(0xFFCBD5E1)
 val LightOnSurface = Color(0xFF0F172A)
 val LightOnSurfaceVariant = Color(0xFF475569)
 
-// Dark Surfaces
-val DarkBackground = Color(0xFF0B1120)
-val DarkSurface = Color(0xFF111827)
-val DarkSurfaceVariant = Color(0xFF1E293B)
-val DarkOutline = Color(0xFF334155)
-val DarkOutlineVariant = Color(0xFF1E293B)
+// Dark Night Mode Surfaces (no white cards, crisp contrast)
+val DarkBackground = Color(0xFF0B1220)
+val DarkSurface = Color(0xFF162032)
+val DarkSurfaceVariant = Color(0xFF1E2B40)
+val DarkOutline = Color(0xFF2B3B54)
+val DarkOutlineVariant = Color(0xFF233147)
 val DarkOnSurface = Color(0xFFF1F5F9)
 val DarkOnSurfaceVariant = Color(0xFF94A3B8)
 
+// Keep legacy color aliases for untouched secondary screens
+val CardioCrimsonLight = CardioTealLight
+val CardioCrimsonDark = CardioTealDark
+val ClinicalTealLight = CardioTealLight
+val ClinicalTealDark = CardioTealDark
+
 val CardioLightColorScheme = lightColorScheme(
-    primary = CardioCrimsonLight,
+    primary = CardioTealLight,
     onPrimary = Color.White,
-    primaryContainer = CardioRoseContainerLight,
-    onPrimaryContainer = CardioOnRoseContainerLight,
-    secondary = ClinicalTealLight,
+    primaryContainer = CardioTealContainerLight,
+    onPrimaryContainer = CardioOnTealContainerLight,
+    secondary = ClinicalInfoLight,
     onSecondary = Color.White,
-    secondaryContainer = ClinicalTealContainerLight,
-    onSecondaryContainer = ClinicalOnTealContainerLight,
+    secondaryContainer = ClinicalInfoContainerLight,
+    onSecondaryContainer = ClinicalOnInfoContainerLight,
     tertiary = DeepSlateLight,
     onTertiary = Color.White,
     tertiaryContainer = SlateContainerLight,
@@ -71,7 +80,7 @@ val CardioLightColorScheme = lightColorScheme(
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = LightBackground,
     surfaceContainer = LightSurfaceVariant,
-    surfaceContainerHigh = Color(0xFFE2E8F0),
+    surfaceContainerHigh = Color(0xFFE2E8E7),
     surfaceContainerHighest = Color(0xFFCBD5E1),
     outline = LightOutline,
     outlineVariant = LightOutlineVariant,
@@ -82,16 +91,16 @@ val CardioLightColorScheme = lightColorScheme(
 )
 
 val CardioDarkColorScheme = darkColorScheme(
-    primary = CardioCrimsonDark,
-    onPrimary = Color(0xFF4C0519),
-    primaryContainer = CardioRoseContainerDark,
-    onPrimaryContainer = CardioOnRoseContainerDark,
-    secondary = ClinicalTealDark,
-    onSecondary = Color(0xFF042F2E),
-    secondaryContainer = ClinicalTealContainerDark,
-    onSecondaryContainer = ClinicalOnTealContainerDark,
+    primary = CardioTealDark,
+    onPrimary = Color(0xFF042F2E),
+    primaryContainer = CardioTealContainerDark,
+    onPrimaryContainer = CardioOnTealContainerDark,
+    secondary = ClinicalInfoDark,
+    onSecondary = Color(0xFF082F49),
+    secondaryContainer = ClinicalInfoContainerDark,
+    onSecondaryContainer = ClinicalOnInfoContainerDark,
     tertiary = DeepSlateDark,
-    onTertiary = Color(0xFF0F172A),
+    onTertiary = Color(0xFF0B1220),
     tertiaryContainer = SlateContainerDark,
     onTertiaryContainer = DarkOnSurface,
     background = DarkBackground,
@@ -103,20 +112,19 @@ val CardioDarkColorScheme = darkColorScheme(
     surfaceContainerLowest = DarkBackground,
     surfaceContainerLow = DarkSurface,
     surfaceContainer = DarkSurfaceVariant,
-    surfaceContainerHigh = Color(0xFF283548),
+    surfaceContainerHigh = Color(0xFF23324A),
     surfaceContainerHighest = DarkOutline,
     outline = DarkOutline,
     outlineVariant = DarkOutlineVariant,
     error = Color(0xFFF87171),
     onError = Color(0xFF450A0A),
-    errorContainer = Color(0xFF450A0A),
+    errorContainer = Color(0xFF4C1118),
     onErrorContainer = Color(0xFFFECACA)
 )
 
 /**
  * Extended semantic clinical colors for high-contrast status pills, alerts,
  * headers, and subtle elevation borders across Light and Dark modes.
- * All foreground/container pairings meet or exceed WCAG AA contrast.
  */
 @Immutable
 data class CardioExtendedColors(
@@ -135,31 +143,31 @@ data class CardioExtendedColors(
 )
 
 val LightCardioExtendedColors = CardioExtendedColors(
-    critical = Color(0xFFDC2626),          // Red 600 — 4.6:1 on criticalContainer
-    criticalContainer = Color(0xFFFEE2E2), // Red 100
-    warning = Color(0xFFB45309),           // Amber 700 — 5.7:1 on warningContainer
-    warningContainer = Color(0xFFFEF3C7),  // Amber 100
-    stable = Color(0xFF047857),            // Emerald 700 — 5.3:1 on stableContainer
-    stableContainer = Color(0xFFD1FAE5),   // Emerald 100
-    info = Color(0xFF0369A1),              // Sky 700 — 5.6:1 on infoContainer
-    infoContainer = Color(0xFFE0F2FE),     // Sky 100
-    headerGradientStart = Color(0xFF0F172A),
-    headerGradientEnd = Color(0xFF1E293B),
-    cardBorder = Color(0xFFE2E8F0),
-    subtleText = Color(0xFF64748B)         // Slate 500 — 4.76:1 on White
+    critical = Color(0xFFDC2626),          // Critical #DC2626
+    criticalContainer = Color(0xFFFEE2E2),
+    warning = Color(0xFFD97706),           // Warning #D97706
+    warningContainer = Color(0xFFFEF3C7),
+    stable = Color(0xFF15803D),            // OK #15803D
+    stableContainer = Color(0xFFDCFCE7),
+    info = Color(0xFF0369A1),              // Info #0369A1
+    infoContainer = Color(0xFFE0F2FE),
+    headerGradientStart = NavyHeader,
+    headerGradientEnd = NavyHeader,
+    cardBorder = Color(0xFFD9E2E0),
+    subtleText = Color(0xFF5B6B7C)
 )
 
 val DarkCardioExtendedColors = CardioExtendedColors(
-    critical = Color(0xFFF87171),          // Red 400 — 7.4:1 on criticalContainer
-    criticalContainer = Color(0xFF450A0A), // Red 950
-    warning = Color(0xFFFBBF24),           // Amber 400 — 9.2:1 on warningContainer
-    warningContainer = Color(0xFF451A03),  // Amber 950
-    stable = Color(0xFF34D399),            // Emerald 400 — 10.1:1 on stableContainer
-    stableContainer = Color(0xFF022C22),   // Emerald 950
-    info = Color(0xFF38BDF8),              // Sky 400 — 8.9:1 on infoContainer
-    infoContainer = Color(0xFF082F49),     // Sky 950
-    headerGradientStart = Color(0xFF0F172A),
-    headerGradientEnd = Color(0xFF1E293B),
-    cardBorder = Color(0xFF283548),
-    subtleText = Color(0xFF94A3B8)         // Slate 400 — 6.7:1 on DarkSurface
+    critical = Color(0xFFF87171),
+    criticalContainer = Color(0xFF4C1118),
+    warning = Color(0xFFFBBF24),
+    warningContainer = Color(0xFF451A03),
+    stable = Color(0xFF4ADE80),
+    stableContainer = Color(0xFF052E16),
+    info = Color(0xFF38BDF8),
+    infoContainer = Color(0xFF082F49),
+    headerGradientStart = NavyHeader,
+    headerGradientEnd = NavyHeader,
+    cardBorder = Color(0xFF2B3B54),
+    subtleText = Color(0xFF94A3B8)
 )

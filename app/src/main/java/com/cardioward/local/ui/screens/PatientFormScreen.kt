@@ -1,6 +1,13 @@
 package com.cardioward.local.ui.screens
 
+import android.app.DatePickerDialog
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material3.Surface
+import androidx.compose.ui.platform.LocalContext
+import com.cardioward.local.ui.theme.PrototypeHeaderBar
+import java.util.Calendar
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -228,57 +235,75 @@ fun PatientFormScreen(
 
     val extendedColors = CardioTheme.colors
     val colorScheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+
+    fun showDatePicker(currentDateStr: String, onPicked: (String) -> Unit) {
+        val cal = Calendar.getInstance()
+        runCatching { patientDateFmt.parse(currentDateStr.trim()) }.getOrNull()?.let { cal.time = it }
+        DatePickerDialog(
+            context,
+            { _, year, month, day ->
+                val picked = Calendar.getInstance().apply { set(year, month, day) }
+                onPicked(patientDateFmt.format(picked.time))
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
 
     Scaffold(
         containerColor = colorScheme.background,
         topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(extendedColors.headerGradientStart, extendedColors.headerGradientEnd)
-                        )
-                    )
+            PrototypeHeaderBar(
+                title = if (isEditMode) "Modifier le patient" else "Nouveau patient",
+                subtitle = if (isEditMode) "ID : $patientId" else "Enregistrement local hors ligne",
+                onBack = onCancel
+            )
+        },
+        bottomBar = {
+            Surface(
+                color = colorScheme.surface,
+                shadowElevation = 4.dp
             ) {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                text = if (isEditMode) "Modifier le Dossier Patient" else "Admettre un Nouveau Patient",
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 18.sp,
-                                color = Color.White
-                            )
-                            Text(
-                                text = if (isEditMode) "ID: $patientId • Mise à jour des paramètres & tags" else "Lit, constantes, diagnostics & options libres",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFCBD5E1)
-                            )
+                Column {
+                    HorizontalDivider(color = extendedColors.cardBorder)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onCancel,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(0.9f)
+                                .heightIn(min = 52.dp)
+                        ) {
+                            Text("Annuler", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onCancel) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Annuler", tint = Color.White)
-                        }
-                    },
-                    actions = {
                         Button(
                             onClick = ::buildAndSavePatient,
-                            shape = MaterialTheme.shapes.small,
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colorScheme.primary,
                                 contentColor = colorScheme.onPrimary
                             ),
-                            modifier = Modifier.padding(end = 8.dp)
+                            modifier = Modifier
+                                .weight(1.4f)
+                                .heightIn(min = 52.dp)
                         ) {
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (isEditMode) "Enregistrer" else "Admettre", fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                if (isEditMode) "Enregistrer" else "Enregistrer le patient",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp
+                            )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                )
+                    }
+                }
             }
         }
     ) { innerPadding ->
@@ -288,55 +313,58 @@ fun PatientFormScreen(
                 .padding(innerPadding)
                 .background(colorScheme.background)
                 .verticalScroll(rememberScrollState())
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Section 1: Demographics & Ward Bed Assignment
-            FormSectionCard(title = "1. Identité, Chambre/Lit & Statut de Triage") {
-                FlowRow(maxItemsInEachRow = 2, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = nameOrInitials,
-                        onValueChange = { nameOrInitials = it },
-                        label = { Text("Nom / Initiales du Patient *") },
-                        placeholder = { Text("ex. J. Dupont") },
-                        modifier = Modifier.weight(1.5f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = patientId,
-                        onValueChange = { patientId = it },
-                        enabled = !isEditMode,
-                        label = { Text("Identifiant (ID)") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                }
-
-                FlowRow(maxItemsInEachRow = 2, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = ageText,
-                        onValueChange = { ageText = it },
-                        label = { Text("Âge (ans)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = weightText,
-                        onValueChange = { weightText = it },
-                        label = { Text("Poids (kg)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                }
+            // Section 1: Single-column Identity, Lit/Chambre right after Name, Dates & Triage
+            FormSectionCard(title = "1. Identité, Lit / Chambre & Statut") {
+                OutlinedTextField(
+                    value = nameOrInitials,
+                    onValueChange = { nameOrInitials = it },
+                    label = { Text("Nom / Initiales du Patient *") },
+                    placeholder = { Text("ex. J. Dupont") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = bedNumber,
+                    onValueChange = { bedNumber = it },
+                    label = { Text("Numéro de Lit *") },
+                    placeholder = { Text("ex. Lit 3") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = roomNumber,
+                    onValueChange = { roomNumber = it },
+                    label = { Text("Chambre / Unité *") },
+                    placeholder = { Text("ex. Salle-01") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = ageText,
+                    onValueChange = { ageText = it },
+                    label = { Text("Âge (ans)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = weightText,
+                    onValueChange = { weightText = it },
+                    label = { Text("Poids (kg)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
 
                 // Sex selection
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Sexe Biologique :", fontWeight = FontWeight.SemiBold)
+                    Text("Sexe :", fontWeight = FontWeight.SemiBold)
                     BiologicalSex.entries.forEach { s ->
                         FilterChip(
                             selected = sex == s,
@@ -344,26 +372,6 @@ fun PatientFormScreen(
                             label = { Text(s.label, fontWeight = FontWeight.Bold) }
                         )
                     }
-                }
-
-                // Room & Bed & Doctor
-                FlowRow(maxItemsInEachRow = 2, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = roomNumber,
-                        onValueChange = { roomNumber = it },
-                        label = { Text("Chambre / Unité *") },
-                        placeholder = { Text("ex. Salle-01, Salle H1") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = bedNumber,
-                        onValueChange = { bedNumber = it },
-                        label = { Text("Numéro de Lit *") },
-                        placeholder = { Text("ex. Lit A") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
                 }
 
                 OutlinedTextField(
@@ -374,24 +382,41 @@ fun PatientFormScreen(
                     singleLine = true
                 )
 
-                FlowRow(maxItemsInEachRow = 2, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = admissionDateText,
-                        onValueChange = { admissionDateText = it },
-                        label = { Text("Date d'Admission (AAAA-MM-JJ)") },
-                        placeholder = { Text("2026-10-21") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = expectedDischargeDateText,
-                        onValueChange = { expectedDischargeDateText = it },
-                        label = { Text("Sortie Prévue (AAAA-MM-JJ)") },
-                        placeholder = { Text("Optionnel") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true
-                    )
-                }
+                OutlinedTextField(
+                    value = admissionDateText,
+                    onValueChange = { admissionDateText = it },
+                    label = { Text("Date d'Admission (AAAA-MM-JJ)") },
+                    placeholder = { Text("2026-10-21") },
+                    trailingIcon = {
+                        IconButton(onClick = { showDatePicker(admissionDateText) { admissionDateText = it } }) {
+                            Icon(Icons.Default.DateRange, contentDescription = "Choisir date d'admission")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = expectedDischargeDateText,
+                    onValueChange = { expectedDischargeDateText = it },
+                    label = { Text("Sortie Prévue (AAAA-MM-JJ)") },
+                    placeholder = { Text("Optionnel") },
+                    trailingIcon = {
+                        IconButton(onClick = { showDatePicker(expectedDischargeDateText) { expectedDischargeDateText = it } }) {
+                            Icon(Icons.Default.DateRange, contentDescription = "Choisir date de sortie")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = patientId,
+                    onValueChange = { patientId = it },
+                    enabled = !isEditMode,
+                    label = { Text("Identifiant (ID)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
 
                 OutlinedTextField(
                     value = contactNextOfKin,

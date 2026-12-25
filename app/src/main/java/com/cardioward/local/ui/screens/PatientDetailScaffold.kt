@@ -107,11 +107,20 @@ import com.cardioward.local.data.local.entity.PatientWardStatus
 import com.cardioward.local.data.local.entity.PotassiumAlertState
 import com.cardioward.local.domain.calculator.ClinicalCalculators
 import com.cardioward.local.domain.calculator.EscCvRiskCategory
+import com.cardioward.local.ui.theme.AcuityChip
 import com.cardioward.local.ui.theme.CardioCard
 import com.cardioward.local.ui.theme.CardioEmptyState
 import com.cardioward.local.ui.theme.CardioStatusPill
 import com.cardioward.local.ui.theme.CardioStatusTone
 import com.cardioward.local.ui.theme.CardioTheme
+import com.cardioward.local.ui.theme.ConfirmDialog
+import com.cardioward.local.ui.theme.EcgTraceCanvas
+import com.cardioward.local.ui.theme.LabFlag
+import com.cardioward.local.ui.theme.LabRow
+import com.cardioward.local.ui.theme.MiniAnalyteChart
+import com.cardioward.local.ui.theme.PrototypeHeaderBar
+import com.cardioward.local.ui.theme.VitalRow
+import com.cardioward.local.ui.theme.toStatusTone
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -142,14 +151,18 @@ class PatientChartActions(
 )
 
 enum class PatientDetailTab(val title: String) {
-    OVERVIEW("📋 Synthèse"),
-    LABS("🧪 Biologie & Photos"),
-    ECHO("🫀 Écho & Photos"),
-    MEDS_TASKS("💊 Traitements"),
-    HISTORY("🩺 Diagnostics & HDM"),
-    NOTES("📝 Observations"),
-    ECHO_CARDIOPATHY("📐 Guides & Scores Écho"),
-    CALCULATORS("⚡ Scores (ECG, Cardio, CMP, RCP)")
+    OVERVIEW("Aperçu"),
+    LABS("Examens"),
+    ECHO("Écho-ECG"),
+    MEDS_TASKS("Traitement"),
+    NOTES("Notes")
+}
+
+private enum class PatientSecondaryOverlay {
+    NONE,
+    HISTORY,
+    ECHO_CARDIOPATHY,
+    CALCULATORS
 }
 
 private data class ConfirmRequest(
@@ -167,11 +180,15 @@ fun PatientDetailScaffold(
     chart: PatientCompleteChart,
     actions: PatientChartActions,
     message: String?,
-    onDismissMessage: () -> Unit
+    onDismissMessage: () -> Unit,
+    initialTab: Int = 0
 ) {
     val patient = chart.patient
     val tabs = PatientDetailTab.entries
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember(patient.patientId, initialTab) {
+        mutableIntStateOf(initialTab.coerceIn(0, tabs.lastIndex))
+    }
+    var secondaryOverlay by remember { mutableStateOf(PatientSecondaryOverlay.NONE) }
 
     var editingPatient by remember { mutableStateOf(false) }
     var labDialogOpen by remember { mutableStateOf(false) }
@@ -215,9 +232,16 @@ fun PatientDetailScaffold(
         return
     }
 
-    // System back button: close the echo editor first, otherwise return to the ward board.
-    BackHandler(enabled = echoEditorOpen) { echoEditorOpen = false; echoBeingEdited = null }
-    BackHandler(enabled = !echoEditorOpen) { actions.onBack() }
+    // System back button: close secondary overlay or echo editor first, otherwise return to ward board.
+    BackHandler(enabled = secondaryOverlay != PatientSecondaryOverlay.NONE) {
+        secondaryOverlay = PatientSecondaryOverlay.NONE
+    }
+    BackHandler(enabled = secondaryOverlay == PatientSecondaryOverlay.NONE && echoEditorOpen) {
+        echoEditorOpen = false; echoBeingEdited = null
+    }
+    BackHandler(enabled = secondaryOverlay == PatientSecondaryOverlay.NONE && !echoEditorOpen) {
+        actions.onBack()
+    }
 
     // ---- Dialogs ----
     confirm?.let { req ->
@@ -306,373 +330,284 @@ fun PatientDetailScaffold(
         else -> CardioStatusTone.STABLE
     }
 
+    val bedLabel = patient.bedNumber.trim().ifBlank { patient.roomNumber.trim() }.ifBlank { "Lit —" }
+    val headerTitle = "$bedLabel · ${patient.nameOrInitials}"
+    val headerSubtitle = "${patient.age} ans — ${patient.allDiagnosisLabels.firstOrNull() ?: patient.effectiveStatusLabel}"
+
     Scaffold(
         containerColor = colorScheme.background,
         topBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(extendedColors.headerGradientStart, extendedColors.headerGradientEnd)
-                        )
-                    )
-            ) {
-                TopAppBar(
-                    title = {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = patient.nameOrInitials,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${patient.roomNumber} • ${patient.bedNumber} • ${patient.age} ans (${patient.sex.label.first()})",
-                                fontSize = 12.5.sp,
-                                color = Color(0xFFCBD5E1),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = actions.onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour au service", tint = Color.White)
-                        }
-                    },
-                    actions = {
-                        Button(
-                            onClick = { chuReportDialogOpen = true },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF0D9488),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp)
+            PrototypeHeaderBar(
+                title = if (secondaryOverlay == PatientSecondaryOverlay.NONE) headerTitle else when (secondaryOverlay) {
+                    PatientSecondaryOverlay.HISTORY -> "Diagnostics & HDM"
+                    PatientSecondaryOverlay.ECHO_CARDIOPATHY -> "Guides & Scores Écho"
+                    PatientSecondaryOverlay.CALCULATORS -> "Scores & Calculateurs"
+                    PatientSecondaryOverlay.NONE -> headerTitle
+                },
+                subtitle = headerSubtitle,
+                onBack = {
+                    when {
+                        secondaryOverlay != PatientSecondaryOverlay.NONE -> secondaryOverlay = PatientSecondaryOverlay.NONE
+                        echoEditorOpen -> { echoEditorOpen = false; echoBeingEdited = null }
+                        else -> actions.onBack()
+                    }
+                },
+                extraActions = {
+                    Box {
+                        IconButton(
+                            onClick = { menuOpen = true },
+                            modifier = Modifier.size(44.dp)
                         ) {
-                            Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Rapport", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                            Icon(Icons.Default.MoreVert, contentDescription = "Plus d'actions", tint = Color.White)
                         }
-                        Spacer(Modifier.width(5.dp))
-                        Button(
-                            onClick = { geminiAssistantDialogMode = "MANAGEMENT" },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFE11D48),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 6.dp),
-                            modifier = Modifier.height(34.dp)
-                        ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Avis IA", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold)
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Conduite à Tenir / Avis IA (Gemini)") },
+                                leadingIcon = { Icon(Icons.Default.AutoAwesome, null, tint = colorScheme.primary) },
+                                onClick = { menuOpen = false; geminiAssistantDialogMode = "MANAGEMENT" }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Analyse Bio / Écho / ECG (Gemini)") },
+                                leadingIcon = { Icon(Icons.Default.Science, null, tint = extendedColors.info) },
+                                onClick = { menuOpen = false; geminiAssistantDialogMode = "ANALYSIS" }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Rapport CHU SBA (Word / PDF)") },
+                                leadingIcon = { Icon(Icons.Default.Description, null, tint = colorScheme.primary) },
+                                onClick = { menuOpen = false; chuReportDialogOpen = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Scanner / Extraire Document IA") },
+                                leadingIcon = { Icon(Icons.Default.AutoAwesome, null, tint = colorScheme.primary) },
+                                onClick = { menuOpen = false; actions.onOpenGeminiExtractor(null) }
+                            )
+                            HorizontalDivider(color = extendedColors.cardBorder)
+                            DropdownMenuItem(
+                                text = { Text("Diagnostics & HDM complets") },
+                                leadingIcon = { Icon(Icons.Default.Description, null) },
+                                onClick = { menuOpen = false; secondaryOverlay = PatientSecondaryOverlay.HISTORY }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Guides & Scores Écho") },
+                                leadingIcon = { Icon(Icons.Default.MonitorHeart, null) },
+                                onClick = { menuOpen = false; secondaryOverlay = PatientSecondaryOverlay.ECHO_CARDIOPATHY }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Scores (GRACE, CHA₂DS₂, RCP)") },
+                                leadingIcon = { Icon(Icons.Default.CheckCircle, null) },
+                                onClick = { menuOpen = false; secondaryOverlay = PatientSecondaryOverlay.CALCULATORS }
+                            )
+                            HorizontalDivider(color = extendedColors.cardBorder)
+                            DropdownMenuItem(
+                                text = { Text("Modifier le patient") },
+                                leadingIcon = { Icon(Icons.Default.Edit, null) },
+                                onClick = { menuOpen = false; editingPatient = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Exporter compte-rendu PDF") },
+                                leadingIcon = { Icon(Icons.Default.PictureAsPdf, null) },
+                                onClick = { menuOpen = false; actions.onExportPdf() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (patient.isDischarged) "Réadmettre dans le service" else "Sortie du patient") },
+                                leadingIcon = { Icon(if (patient.isDischarged) Icons.Default.Replay else Icons.Default.ExitToApp, null) },
+                                onClick = { menuOpen = false; actions.onSetDischarged(!patient.isDischarged) }
+                            )
+                            HorizontalDivider(color = extendedColors.cardBorder)
+                            DropdownMenuItem(
+                                text = { Text("Supprimer le patient", color = extendedColors.critical, fontWeight = FontWeight.Bold) },
+                                leadingIcon = { Icon(Icons.Default.Delete, null, tint = extendedColors.critical) },
+                                onClick = { menuOpen = false; askDeletePatient() }
+                            )
                         }
-                        IconButton(onClick = { editingPatient = true }) {
-                            Icon(Icons.Default.Edit, contentDescription = "Modifier le patient", tint = Color.White)
-                        }
-                        Box {
-                            IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "Plus d'actions", tint = Color.White)
-                            }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("🩺 Demander Conduite à Tenir / Management (Gemini Local)") },
-                                    leadingIcon = { Icon(Icons.Default.AutoAwesome, null, tint = colorScheme.primary) },
-                                    onClick = { menuOpen = false; geminiAssistantDialogMode = "MANAGEMENT" }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("🔬 Demander Analyse Bio / Écho / ECG (Gemini Local)") },
-                                    leadingIcon = { Icon(Icons.Default.Science, null, tint = extendedColors.info) },
-                                    onClick = { menuOpen = false; geminiAssistantDialogMode = "ANALYSIS" }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("📄 Générer Rapport CHU Sidi Bel-Abbès (Word .doc / PDF)") },
-                                    leadingIcon = { Icon(Icons.Default.Description, null, tint = colorScheme.secondary) },
-                                    onClick = { menuOpen = false; chuReportDialogOpen = true }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("✨ Extraire un document français (Gemini IA)") },
-                                    leadingIcon = { Icon(Icons.Default.AutoAwesome, null, tint = colorScheme.primary) },
-                                    onClick = { menuOpen = false; actions.onOpenGeminiExtractor(null) }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Modifier les informations patient") },
-                                    leadingIcon = { Icon(Icons.Default.Edit, null) },
-                                    onClick = { menuOpen = false; editingPatient = true }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Exporter compte-rendu PDF") },
-                                    leadingIcon = { Icon(Icons.Default.PictureAsPdf, null) },
-                                    onClick = { menuOpen = false; actions.onExportPdf() }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(if (patient.isDischarged) "Réadmettre dans le service" else "Sortie du patient") },
-                                    leadingIcon = { Icon(if (patient.isDischarged) Icons.Default.Replay else Icons.Default.ExitToApp, null) },
-                                    onClick = { menuOpen = false; actions.onSetDischarged(!patient.isDischarged) }
-                                )
-                                HorizontalDivider(color = extendedColors.cardBorder)
-                                DropdownMenuItem(
-                                    text = { Text("Supprimer le patient", color = extendedColors.critical, fontWeight = FontWeight.Bold) },
-                                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = extendedColors.critical) },
-                                    onClick = { menuOpen = false; askDeletePatient() }
-                                )
-                            }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
-                )
-            }
+                    }
+                }
+            )
         }
     ) { innerPadding ->
-        val latestLabHeader = chart.labResults.maxByOrNull { it.collectedAtEpochMillis }
-        val latestEchoHeader = chart.echoReports.maxByOrNull { it.examDateEpochMillis }
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .background(colorScheme.background)
         ) {
-            // Hero Identity Pills & Telemetry Strip
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(extendedColors.headerGradientStart, extendedColors.headerGradientEnd)
-                        )
-                    )
-                    .padding(bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            if (secondaryOverlay == PatientSecondaryOverlay.NONE) {
+                // 5 Pill Tabs matching Image 03: Aperçu / Examens / Écho-ECG / Traitement / Notes
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    CardioStatusPill(
-                        text = if (patient.isDischarged) "SORTI" else patient.effectiveStatusLabel,
-                        tone = statusTone,
-                        leadingDot = true
-                    )
-                    CardioStatusPill(
-                        text = "${patient.roomNumber} • ${patient.bedNumber}",
-                        containerColor = Color.White.copy(alpha = 0.12f),
-                        contentColor = Color.White,
-                        leadingDot = false
-                    )
-                    if (patient.attendingPhysician.isNotBlank()) {
-                        CardioStatusPill(
-                            text = patient.attendingPhysician,
-                            containerColor = Color.White.copy(alpha = 0.10f),
-                            contentColor = Color(0xFFCBD5E1),
-                            leadingDot = false
-                        )
+                    tabs.forEachIndexed { index, tab ->
+                        val isSelected = selectedTab == index
+                        Surface(
+                            onClick = {
+                                echoEditorOpen = false
+                                selectedTab = index
+                            },
+                            shape = RoundedCornerShape(50),
+                            color = if (isSelected) colorScheme.primary else colorScheme.surface,
+                            border = if (isSelected) null else BorderStroke(1.dp, extendedColors.cardBorder),
+                            modifier = Modifier.heightIn(min = 40.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = tab.title,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    ),
+                                    color = if (isSelected) colorScheme.onPrimary else colorScheme.onSurface
+                                )
+                            }
+                        }
                     }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    PatientHeaderVitalPill("PA", "${patient.admissionSystolicBpMmHg}/${patient.admissionDiastolicBpMmHg}", Color(0xFF38BDF8))
-                    PatientHeaderVitalPill("FC", "${patient.admissionHeartRateBpm} bpm", Color(0xFF34D399))
-                    PatientHeaderVitalPill(
-                        "FEVG",
-                        latestEchoHeader?.let { "${it.lvefPercent.toInt()}%" } ?: "—",
-                        if ((latestEchoHeader?.lvefPercent ?: 55f) < 40f) Color(0xFFF87171) else Color(0xFFFB7185)
-                    )
-                    PatientHeaderVitalPill(
-                        "Tropo",
-                        latestLabHeader?.hsTroponinNgL?.let { "${it.toInt()}" } ?: "—",
-                        if ((latestLabHeader?.hsTroponinNgL ?: 0f) > 14f) Color(0xFFFBBF24) else Color(0xFF94A3B8)
-                    )
-                    PatientHeaderVitalPill(
-                        "K+",
-                        latestLabHeader?.potassiumMmolL?.toString() ?: "—",
-                        when (latestLabHeader?.potassiumAlertState) {
-                            PotassiumAlertState.SEVERE_HYPOKALEMIA,
-                            PotassiumAlertState.SEVERE_HYPERKALEMIA -> Color(0xFFF87171)
-                            PotassiumAlertState.MILD_HYPOKALEMIA,
-                            PotassiumAlertState.MILD_HYPERKALEMIA -> Color(0xFFFBBF24)
-                            else -> Color(0xFF34D399)
-                        }
-                    )
-                    PatientHeaderVitalPill("DFGe", latestLabHeader?.calculatedEgfrMlMin?.let { "${it.toInt()}" } ?: "—", Color(0xFF2DD4BF))
-                    PatientHeaderVitalPill("Photos", "${patient.attachments.size}", Color(0xFFCBD5E1))
-                }
-            }
-
-            ScrollableTabRow(
-                selectedTabIndex = selectedTab,
-                edgePadding = 12.dp,
-                containerColor = colorScheme.surface,
-                contentColor = colorScheme.primary,
-                divider = { HorizontalDivider(color = extendedColors.cardBorder) }
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    val isSelected = selectedTab == index
-                    Tab(
-                        selected = isSelected,
-                        onClick = {
-                            echoEditorOpen = false
-                            selectedTab = index
-                        },
-                        selectedContentColor = colorScheme.primary,
-                        unselectedContentColor = extendedColors.subtleText,
-                        text = {
-                            Text(
-                                tab.title,
-                                fontSize = 13.5.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold
-                            )
-                        }
-                    )
                 }
             }
 
             message?.let {
-                Box(Modifier.padding(horizontal = 12.dp)) { MessageBanner(message = it, onDismiss = onDismissMessage) }
+                Box(Modifier.padding(horizontal = 16.dp)) { MessageBanner(message = it, onDismiss = onDismissMessage) }
             }
 
-            when (tabs[selectedTab]) {
-                PatientDetailTab.OVERVIEW -> OverviewTab(
-                    chart = chart,
-                    onEditPatient = { editingPatient = true },
-                    onAddLab = openNewLab,
-                    onAddEcho = openNewEcho,
-                    onAddNote = { selectedTab = PatientDetailTab.NOTES.ordinal },
-                    onAddMedication = openNewMed,
-                    onAddTask = { taskDialogOpen = true },
-                    onOpenGeminiExtractor = { actions.onOpenGeminiExtractor(it) },
-                    onAskGeminiManagement = { geminiAssistantDialogMode = "MANAGEMENT" },
-                    onAskGeminiAnalysis = { geminiAssistantDialogMode = "ANALYSIS" },
-                    onOpenChuReportGenerator = { chuReportDialogOpen = true },
-                    onAddAttachment = actions.onAddAttachment,
-                    onDeleteAttachment = actions.onDeleteAttachment,
-                    onToggleDischarge = { actions.onSetDischarged(!patient.isDischarged) },
-                    onDeletePatient = askDeletePatient
-                )
-
-                PatientDetailTab.HISTORY -> HistoryTab(chart = chart, onEdit = { editingPatient = true })
-
-                PatientDetailTab.LABS -> LabsTab(
-                    patient = patient,
-                    labResults = chart.labResults,
-                    onAddLab = openNewLab,
-                    onEditLab = { labBeingEdited = it; labDialogOpen = true },
-                    onDeleteLab = { lab ->
-                        confirm = ConfirmRequest(
-                            title = "Supprimer ce bilan ?",
-                            message = "Supprimer le bilan biologique prélevé le ${dateFmt.format(Date(lab.collectedAtEpochMillis))} ?",
-                            confirmLabel = "Supprimer",
-                            onConfirm = { actions.onDeleteLab(lab.labId) }
-                        )
-                    },
-                    onAddAttachment = actions.onAddAttachment,
-                    onDeleteAttachment = actions.onDeleteAttachment,
-                    onOpenGeminiExtractor = actions.onOpenGeminiExtractor,
-                    onAskGeminiAnalysis = { geminiAssistantDialogMode = "ANALYSIS" }
-                )
-
-                PatientDetailTab.ECHO -> {
-                    if (echoEditorOpen) {
-                        EchoInputScreen(
-                            patientId = patient.patientId,
-                            defaultOperator = patient.attendingPhysician,
-                            existingReport = echoBeingEdited,
-                            attachments = patient.attachments,
-                            onAddPhotoAttachment = actions.onAddAttachment,
-                            onDeletePhotoAttachment = actions.onDeleteAttachment,
-                            onExtractFromPhotoWithGemini = { file ->
-                                echoEditorOpen = false
-                                actions.onOpenGeminiExtractor(file)
-                            },
-                            onSaveReport = {
-                                actions.onSaveEcho(it)
-                                echoEditorOpen = false
-                                echoBeingEdited = null
-                            },
-                            onCancel = { echoEditorOpen = false; echoBeingEdited = null }
-                        )
-                    } else {
-                        EchoTab(
-                            patient = patient,
-                            echoReports = chart.echoReports,
-                            onAddEcho = openNewEcho,
-                            onOpenCardiopathyGuide = { selectedTab = PatientDetailTab.ECHO_CARDIOPATHY.ordinal },
-                            onEditEcho = { echoBeingEdited = it; echoEditorOpen = true },
-                            onDeleteEcho = { echo ->
-                                confirm = ConfirmRequest(
-                                    title = "Supprimer ce compte-rendu d'échographie ?",
-                                    message = "Supprimer l'examen (${echo.modality.label}) du ${dateFmt.format(Date(echo.examDateEpochMillis))} ?",
-                                    confirmLabel = "Supprimer",
-                                    onConfirm = { actions.onDeleteEcho(echo.echoId) }
-                                )
-                            },
-                            onAddAttachment = actions.onAddAttachment,
-                            onDeleteAttachment = actions.onDeleteAttachment,
-                            onOpenGeminiExtractor = actions.onOpenGeminiExtractor
-                        )
-                    }
+            when (secondaryOverlay) {
+                PatientSecondaryOverlay.HISTORY -> {
+                    HistoryTab(chart = chart, onEdit = { editingPatient = true })
                 }
-
-                PatientDetailTab.ECHO_CARDIOPATHY -> {
-                    TabColumn {
-                        EchoCardiopathyGuideContent()
-                    }
+                PatientSecondaryOverlay.ECHO_CARDIOPATHY -> {
+                    TabColumn { EchoCardiopathyGuideContent() }
                 }
+                PatientSecondaryOverlay.CALCULATORS -> {
+                    CalculatorsTab(
+                        chart = chart,
+                        onSaveToChart = { updatedPatient, updatedLab ->
+                            actions.onSavePatient(updatedPatient)
+                            actions.onSaveLab(updatedLab)
+                        }
+                    )
+                }
+                PatientSecondaryOverlay.NONE -> when (tabs[selectedTab]) {
+                    PatientDetailTab.OVERVIEW -> OverviewTab(
+                        chart = chart,
+                        onEditPatient = { editingPatient = true },
+                        onAddLab = openNewLab,
+                        onAddEcho = openNewEcho,
+                        onAddNote = { selectedTab = PatientDetailTab.NOTES.ordinal },
+                        onAddMedication = openNewMed,
+                        onAddTask = { taskDialogOpen = true },
+                        onToggleTask = actions.onToggleTodo,
+                        onOpenEchoTab = { selectedTab = PatientDetailTab.ECHO.ordinal },
+                        onOpenHistory = { secondaryOverlay = PatientSecondaryOverlay.HISTORY },
+                        onOpenCalculators = { secondaryOverlay = PatientSecondaryOverlay.CALCULATORS },
+                        onOpenGeminiExtractor = { actions.onOpenGeminiExtractor(it) },
+                        onAskGeminiManagement = { geminiAssistantDialogMode = "MANAGEMENT" },
+                        onAskGeminiAnalysis = { geminiAssistantDialogMode = "ANALYSIS" },
+                        onOpenChuReportGenerator = { chuReportDialogOpen = true },
+                        onAddAttachment = actions.onAddAttachment,
+                        onDeleteAttachment = actions.onDeleteAttachment,
+                        onToggleDischarge = { actions.onSetDischarged(!patient.isDischarged) },
+                        onDeletePatient = askDeletePatient
+                    )
 
-                PatientDetailTab.NOTES -> NotesTab(
-                    chart = chart,
-                    onAddNote = actions.onAddNote,
-                    onEditNote = { noteBeingEdited = it },
-                    onDeleteNote = { note ->
-                        confirm = ConfirmRequest(
-                            title = "Supprimer l'observation ?",
-                            message = "Supprimer l'observation rédigée le ${dateFmt.format(Date(note.timestampEpochMillis))} par ${note.authorPhysician} ?",
-                            confirmLabel = "Supprimer",
-                            onConfirm = { actions.onDeleteNote(note) }
-                        )
-                    }
-                )
+                    PatientDetailTab.LABS -> LabsTab(
+                        patient = patient,
+                        labResults = chart.labResults,
+                        onAddLab = openNewLab,
+                        onEditLab = { labBeingEdited = it; labDialogOpen = true },
+                        onDeleteLab = { lab ->
+                            confirm = ConfirmRequest(
+                                title = "Supprimer ce bilan ?",
+                                message = "Supprimer le bilan biologique prélevé le ${dateFmt.format(Date(lab.collectedAtEpochMillis))} ?",
+                                confirmLabel = "Supprimer",
+                                onConfirm = { actions.onDeleteLab(lab.labId) }
+                            )
+                        },
+                        onAddAttachment = actions.onAddAttachment,
+                        onDeleteAttachment = actions.onDeleteAttachment,
+                        onOpenGeminiExtractor = actions.onOpenGeminiExtractor,
+                        onAskGeminiAnalysis = { geminiAssistantDialogMode = "ANALYSIS" }
+                    )
 
-                PatientDetailTab.MEDS_TASKS -> MedsAndTasksTab(
-                    chart = chart,
-                    onAddTask = { taskDialogOpen = true },
-                    onToggleTask = actions.onToggleTodo,
-                    onDeleteTask = actions.onDeleteTodo,
-                    onAddMedication = openNewMed,
-                    onEditMedication = { medBeingEdited = it; medDialogOpen = true },
-                    onToggleMedicationActive = { actions.onUpsertMedication(it.copy(isActive = !it.isActive)) },
-                    onDeleteMedication = { med ->
-                        confirm = ConfirmRequest(
-                            title = "Retirer ce médicament ?",
-                            message = "Retirer ${med.drugName} (${med.doseAndRoute}) de la liste des prescriptions ?",
-                            confirmLabel = "Retirer",
-                            onConfirm = { actions.onDeleteMedication(med.orderId) }
-                        )
+                    PatientDetailTab.ECHO -> {
+                        if (echoEditorOpen) {
+                            EchoInputScreen(
+                                patientId = patient.patientId,
+                                defaultOperator = patient.attendingPhysician,
+                                existingReport = echoBeingEdited,
+                                attachments = patient.attachments,
+                                onAddPhotoAttachment = actions.onAddAttachment,
+                                onDeletePhotoAttachment = actions.onDeleteAttachment,
+                                onExtractFromPhotoWithGemini = { file ->
+                                    echoEditorOpen = false
+                                    actions.onOpenGeminiExtractor(file)
+                                },
+                                onSaveReport = {
+                                    actions.onSaveEcho(it)
+                                    echoEditorOpen = false
+                                    echoBeingEdited = null
+                                },
+                                onCancel = { echoEditorOpen = false; echoBeingEdited = null }
+                            )
+                        } else {
+                            EchoTab(
+                                patient = patient,
+                                echoReports = chart.echoReports,
+                                clinicalNotes = chart.clinicalNotes,
+                                onAddEcho = openNewEcho,
+                                onOpenCardiopathyGuide = { secondaryOverlay = PatientSecondaryOverlay.ECHO_CARDIOPATHY },
+                                onEditEcho = { echoBeingEdited = it; echoEditorOpen = true },
+                                onDeleteEcho = { echo ->
+                                    confirm = ConfirmRequest(
+                                        title = "Supprimer ce compte-rendu d'échographie ?",
+                                        message = "Supprimer l'examen (${echo.modality.label}) du ${dateFmt.format(Date(echo.examDateEpochMillis))} ?",
+                                        confirmLabel = "Supprimer",
+                                        onConfirm = { actions.onDeleteEcho(echo.echoId) }
+                                    )
+                                },
+                                onAddAttachment = actions.onAddAttachment,
+                                onDeleteAttachment = actions.onDeleteAttachment,
+                                onOpenGeminiExtractor = actions.onOpenGeminiExtractor
+                            )
+                        }
                     }
-                )
 
-                PatientDetailTab.CALCULATORS -> CalculatorsTab(
-                    chart = chart,
-                    onSaveToChart = { updatedPatient, updatedLab ->
-                        actions.onSavePatient(updatedPatient)
-                        actions.onSaveLab(updatedLab)
-                    }
-                )
+                    PatientDetailTab.MEDS_TASKS -> MedsAndTasksTab(
+                        chart = chart,
+                        onAddTask = { taskDialogOpen = true },
+                        onToggleTask = actions.onToggleTodo,
+                        onDeleteTask = actions.onDeleteTodo,
+                        onAddMedication = openNewMed,
+                        onEditMedication = { medBeingEdited = it; medDialogOpen = true },
+                        onToggleMedicationActive = { actions.onUpsertMedication(it.copy(isActive = !it.isActive)) },
+                        onDeleteMedication = { med ->
+                            confirm = ConfirmRequest(
+                                title = "Retirer ce médicament ?",
+                                message = "Retirer ${med.drugName} (${med.doseAndRoute}) de la liste des prescriptions ?",
+                                confirmLabel = "Retirer",
+                                onConfirm = { actions.onDeleteMedication(med.orderId) }
+                            )
+                        }
+                    )
+
+                    PatientDetailTab.NOTES -> NotesTab(
+                        chart = chart,
+                        onAddNote = actions.onAddNote,
+                        onEditNote = { noteBeingEdited = it },
+                        onDeleteNote = { note ->
+                            confirm = ConfirmRequest(
+                                title = "Supprimer l'observation ?",
+                                message = "Supprimer l'observation rédigée le ${dateFmt.format(Date(note.timestampEpochMillis))} par ${note.authorPhysician} ?",
+                                confirmLabel = "Supprimer",
+                                onConfirm = { actions.onDeleteNote(note) }
+                            )
+                        }
+                    )
+                }
             }
         }
     }
@@ -848,6 +783,10 @@ private fun OverviewTab(
     onAddNote: () -> Unit,
     onAddMedication: () -> Unit,
     onAddTask: () -> Unit,
+    onToggleTask: (String) -> Unit,
+    onOpenEchoTab: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenCalculators: () -> Unit,
     onOpenGeminiExtractor: (java.io.File?) -> Unit,
     onAskGeminiManagement: () -> Unit,
     onAskGeminiAnalysis: () -> Unit,
@@ -860,228 +799,261 @@ private fun OverviewTab(
     val p = chart.patient
     val latestLab = chart.labResults.maxByOrNull { it.collectedAtEpochMillis }
     val latestEcho = chart.echoReports.maxByOrNull { it.examDateEpochMillis }
+    val latestNote = chart.clinicalNotes.maxByOrNull { it.timestampEpochMillis }
+    val todos = remember(chart) {
+        val curr = latestNote?.handoffTodos.orEmpty()
+        if (curr.isNotEmpty()) curr else GeminiPatientClinicalAssistant.collectHandoffTodos(chart)
+    }
     val extendedColors = CardioTheme.colors
     val colorScheme = MaterialTheme.colorScheme
 
+    // Extract any allergy mentions from real patient data (comorbidities or notes) without fabricating data
+    val allergyText = remember(p, chart.clinicalNotes) {
+        val candidates = (p.customComorbidities + p.customFunctionalNote +
+            chart.clinicalNotes.flatMap { listOf(it.subjective, it.objective, it.assessment) })
+            .filter { it.contains("allerg", ignoreCase = true) }
+        candidates.firstOrNull()?.trim()
+    }
+
+    val lastEcgSummary = remember(p, chart.clinicalNotes) {
+        val ecgLine = chart.clinicalNotes
+            .sortedByDescending { it.timestampEpochMillis }
+            .flatMap { it.objective.lines() }
+            .firstOrNull { it.contains("ECG", ignoreCase = true) }
+            ?.removePrefix("[ECG Admission] :")
+            ?.trim()
+        when {
+            !ecgLine.isNullOrBlank() -> ecgLine
+            p.stSegmentDeviationOnEcg -> "Déviation du segment ST à l'admission (FC ${p.admissionHeartRateBpm} /min)"
+            else -> "FC ${p.admissionHeartRateBpm} /min à l'admission"
+        }
+    }
+
     TabColumn {
-        // 1. Local Gemini Clinical Assistant (Management & Analysis) + CHU SBA Report Generator Card
-        CardioCard(
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            containerColor = extendedColors.headerGradientStart,
-            borderColor = colorScheme.secondary.copy(alpha = 0.55f),
-            shadowElevation = 2.dp,
-            contentPadding = PaddingValues(14.dp)
-        ) {
-            Column(
+        // 1. Red Allergies Banner (shown when allergy is recorded in real data, matching Image 03)
+        if (!allergyText.isNullOrBlank()) {
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                shape = RoundedCornerShape(12.dp),
+                color = extendedColors.criticalContainer,
+                border = BorderStroke(1.5.dp, extendedColors.critical)
             ) {
                 Text(
-                    text = "🤖 Assistant IA & Rapport CHU",
-                    color = Color.White,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 14.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = "ALLERGIES : $allergyText",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = extendedColors.critical,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                 )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = onAskGeminiManagement,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFE11D48),
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)
-                    ) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Conduite à Tenir", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, maxLines = 1)
-                    }
-                    Button(
-                        onClick = onAskGeminiAnalysis,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF0369A1),
-                            contentColor = Color.White
-                        ),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 9.dp)
-                    ) {
-                        Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(15.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text("Analyse Bio/Écho", fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, maxLines = 1)
-                    }
-                }
-                Button(
-                    onClick = onOpenChuReportGenerator,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF0D9488),
-                        contentColor = Color.White
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                ) {
-                    Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "📄 Rapport Médical CHU SBA (.doc / PDF)",
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 12.5.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             }
         }
 
-        // 2. Compact Document Extractor Card
+        // 2. Constantes 2x2 Grid Card (matching Image 03)
         CardioCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.medium,
-            containerColor = colorScheme.surfaceVariant,
-            borderColor = colorScheme.primary.copy(alpha = 0.35f),
-            shadowElevation = 1.dp,
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(16.dp)
+        ) {
+            Text(
+                text = "Constantes",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                color = colorScheme.onSurface
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                VitalRow(
+                    label = "FC",
+                    value = "${p.admissionHeartRateBpm} /min",
+                    modifier = Modifier.weight(1f)
+                )
+                VitalRow(
+                    label = "TA",
+                    value = "${p.admissionSystolicBpMmHg}/${p.admissionDiastolicBpMmHg} mmHg",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                VitalRow(
+                    label = "Killip",
+                    value = "Stade ${p.killipClass.grade}",
+                    modifier = Modifier.weight(1f)
+                )
+                VitalRow(
+                    label = "Poids",
+                    value = "${p.weightKg.toInt()} kg",
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // 3. Tâches du jour Checklist Card (matching Image 03)
+        CardioCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(16.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "✨ Extraire un Document",
-                    color = colorScheme.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 14.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    text = "Tâches du jour",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                    color = colorScheme.onSurface
                 )
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { onOpenGeminiExtractor(null) },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colorScheme.primary,
-                        contentColor = colorScheme.onPrimary
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                TextButton(
+                    onClick = onAddTask,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text("Scanner", fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp)
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Ajouter", fontWeight = FontWeight.Bold)
+                }
+            }
+            if (todos.isEmpty()) {
+                Text(
+                    text = "Aucune tâche planifiée pour aujourd'hui.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = extendedColors.subtleText
+                )
+            } else {
+                todos.forEach { todo ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = todo.isCompleted,
+                            onCheckedChange = { onToggleTask(todo.id) }
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = todo.taskDescription,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontWeight = if (todo.isUrgent && !todo.isCompleted) FontWeight.Bold else FontWeight.Normal
+                                ),
+                                color = when {
+                                    todo.isCompleted -> extendedColors.subtleText
+                                    todo.isUrgent -> extendedColors.critical
+                                    else -> colorScheme.onSurface
+                                },
+                                textDecoration = if (todo.isCompleted) TextDecoration.LineThrough else null
+                            )
+                            if (todo.dueTimeFormatted.isNotBlank()) {
+                                Text(
+                                    text = todo.dueTimeFormatted,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = extendedColors.subtleText
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        SectionCard(title = "Actions Rapides au Lit du Malade") {
+        // 4. Dernière FEVG & Dernier ECG Summary Card (matching Image 03)
+        CardioCard(
+            modifier = Modifier.fillMaxWidth(),
+            onClick = onOpenEchoTab,
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(16.dp)
+        ) {
+            Text(
+                text = latestEcho?.let { "Dernière FEVG : ${it.lvefPercent.toInt()} %" } ?: "Dernière FEVG : Non renseignée",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold),
+                color = if ((latestEcho?.lvefPercent ?: 55f) < 40f) extendedColors.critical else colorScheme.onSurface
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Dernier ECG : $lastEcgSummary",
+                style = MaterialTheme.typography.bodyMedium,
+                color = extendedColors.subtleText
+            )
+        }
+
+        // 5. Clinical Actions & AI Tools (preserves 100% of existing quick actions, AI & CHU reports)
+        SectionCard(title = "Actions cliniques & Outils IA") {
             FlowRow(
                 maxItemsInEachRow = 2,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                QuickAction("Bilan Biologique", Icons.Default.Science, onAddLab, Modifier.weight(1f))
-                QuickAction("Compte-rendu ETT", Icons.Default.MonitorHeart, onAddEcho, Modifier.weight(1f))
-                QuickAction("Observation (SOAP)", Icons.Default.Description, onAddNote, Modifier.weight(1f))
-                QuickAction("Traitement / PSE", Icons.Default.Medication, onAddMedication, Modifier.weight(1f))
-                QuickAction("Consigne de Garde", Icons.Default.CheckCircle, onAddTask, Modifier.weight(1f))
-                QuickAction("Modifier Patient", Icons.Default.Edit, onEditPatient, Modifier.weight(1f))
+                QuickAction("Bilan Bio", Icons.Default.Science, onAddLab, Modifier.weight(1f))
+                QuickAction("Écho ETT/ETO", Icons.Default.MonitorHeart, onAddEcho, Modifier.weight(1f))
+                QuickAction("Traitement", Icons.Default.Medication, onAddMedication, Modifier.weight(1f))
+                QuickAction("Observation", Icons.Default.Description, onAddNote, Modifier.weight(1f))
+                QuickAction("Diagnostics & HDM", Icons.Default.Description, onOpenHistory, Modifier.weight(1f))
+                QuickAction("Scores & RCP", Icons.Default.CheckCircle, onOpenCalculators, Modifier.weight(1f))
+                QuickAction("Conduite à Tenir IA", Icons.Default.AutoAwesome, onAskGeminiManagement, Modifier.weight(1f))
+                QuickAction("Analyse Bio/Écho IA", Icons.Default.Science, onAskGeminiAnalysis, Modifier.weight(1f))
+                QuickAction("Rapport CHU SBA", Icons.Default.Description, onOpenChuReportGenerator, Modifier.weight(1f))
+                QuickAction("Scanner Doc IA", Icons.Default.AutoAwesome, { onOpenGeminiExtractor(null) }, Modifier.weight(1f))
             }
         }
 
-        MedicalPhotoSectionCard(
-            title = "⚡ Tracés ECG 12 Dérivations",
-            subtitle = "",
-            categoryPrefix = MedicalPhotoStorage.CATEGORY_ECG_PHOTO,
-            defaultLabelPrefix = "ECG 12 Dérivations",
-            attachments = p.attachments,
-            accentColor = extendedColors.warning,
-            onAddAttachment = onAddAttachment,
-            onDeleteAttachment = onDeleteAttachment,
-            onAnalyzePhotoWithGemini = onOpenGeminiExtractor
-        )
-
-        MedicalPhotoSectionCard(
-            title = "📄 Documents & Ordonnances",
-            subtitle = "",
-            categoryPrefix = MedicalPhotoStorage.CATEGORY_DOC_PHOTO,
-            defaultLabelPrefix = "Document Médical",
-            attachments = p.attachments,
-            accentColor = colorScheme.secondary,
-            onAddAttachment = onAddAttachment,
-            onDeleteAttachment = onDeleteAttachment,
-            onAnalyzePhotoWithGemini = onOpenGeminiExtractor
-        )
-
+        // 6. Identity & Clinical Summary
         SectionCard(
             title = "Identité & Localisation",
             headerAction = { TextButton(onClick = onEditPatient) { Text("Modifier", fontWeight = FontWeight.Bold) } }
         ) {
             InfoLine("Nom", p.nameOrInitials, bold = true)
             InfoLine("Âge / Sexe", "${p.age} ans, ${p.sex.label}")
-            InfoLine("Poids", "${p.weightKg.fmt()} kg")
-            InfoLine("Chambre / Lit", "Chambre ${p.roomNumber} • ${p.bedNumber}", bold = true)
+            InfoLine("Chambre / Lit", "${p.roomNumber} · ${p.bedNumber}", bold = true)
             InfoLine("Cardiologue", p.attendingPhysician)
-            InfoLine("Statut", if (p.isDischarged) "Sorti" else p.effectiveStatusLabel, bold = true)
+            InfoLine("Diagnostics", p.allDiagnosisLabels.joinToString(), valueColor = colorScheme.primary, bold = true)
             InfoLine("Admis le", dateFmt.format(Date(p.admissionEpochMillis)))
             InfoLine("Personne conf.", p.contactNextOfKin.ifBlank { "—" })
             InfoLine("ID Patient", p.patientId)
         }
 
-        SectionCard(title = "Résumé Clinique & Biomarqueurs") {
-            InfoLine("Diagnostics", p.allDiagnosisLabels.joinToString(), valueColor = colorScheme.primary, bold = true)
-            InfoLine("Constantes (adm)", "PA ${p.admissionSystolicBpMmHg}/${p.admissionDiastolicBpMmHg} • FC ${p.admissionHeartRateBpm}")
-            InfoLine(
-                "FEVG",
-                latestEcho?.let { "${it.lvefPercent.fmt()} % (${it.lvefMethod.label})" } ?: "Aucune ETT enregistrée",
-                valueColor = if ((latestEcho?.lvefPercent ?: 55f) < 40f) extendedColors.critical else colorScheme.onSurface,
-                bold = (latestEcho?.lvefPercent ?: 55f) < 40f
-            )
-            InfoLine("Troponine hs", latestLab?.hsTroponinNgL?.let { "${it.fmt()} ng/L" } ?: "—")
-            InfoLine("NT-proBNP", latestLab?.ntProBnpPgMl?.let { "${it.fmt()} pg/mL" } ?: "—")
-            InfoLine("Créatinine", latestLab?.serumCreatinineMgDl?.let { "${it.fmt()} mg/dL (DFGe ${latestLab?.calculatedEgfrMlMin.fmt()})" } ?: "—")
-            val kAlert = latestLab?.potassiumAlertState
-            InfoLine(
-                "Potassium (K+)",
-                latestLab?.potassiumMmolL?.let { "${it.fmt()} mmol/L" } ?: "—",
-                valueColor = when (kAlert) {
-                    PotassiumAlertState.SEVERE_HYPOKALEMIA,
-                    PotassiumAlertState.SEVERE_HYPERKALEMIA -> extendedColors.critical
-                    PotassiumAlertState.MILD_HYPOKALEMIA,
-                    PotassiumAlertState.MILD_HYPERKALEMIA -> extendedColors.warning
-                    else -> colorScheme.onSurface
-                },
-                bold = kAlert != null && kAlert != PotassiumAlertState.NORMOKALEMIA
-            )
-        }
+        // 7. Documents & Ordonnances Photos
+        MedicalPhotoSectionCard(
+            title = "Documents & Ordonnances",
+            subtitle = "",
+            categoryPrefix = MedicalPhotoStorage.CATEGORY_DOC_PHOTO,
+            defaultLabelPrefix = "Document Médical",
+            attachments = p.attachments,
+            accentColor = colorScheme.primary,
+            onAddAttachment = onAddAttachment,
+            onDeleteAttachment = onDeleteAttachment,
+            onAnalyzePhotoWithGemini = onOpenGeminiExtractor
+        )
 
+        // 8. Discharge / Delete Actions
         SectionCard(title = "Sortie / Suppression du dossier") {
             OutlinedButton(
                 onClick = onToggleDischarge,
-                shape = MaterialTheme.shapes.small,
+                shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, extendedColors.cardBorder),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
             ) {
                 Icon(if (p.isDischarged) Icons.Default.Replay else Icons.Default.ExitToApp, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text(if (p.isDischarged) "Réadmettre dans le service" else "Sortie du patient (archive le dossier)", fontSize = 14.5.sp)
+                Text(if (p.isDischarged) "Réadmettre dans le service" else "Sortie du patient (archive le dossier)", fontSize = 15.sp)
             }
             OutlinedButton(
                 onClick = onDeletePatient,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
                 border = BorderStroke(1.dp, extendedColors.critical)
             ) {
                 Icon(Icons.Default.Delete, contentDescription = null, tint = extendedColors.critical)
                 Spacer(Modifier.width(8.dp))
-                Text("Supprimer définitivement le patient", color = extendedColors.critical, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                Text("Supprimer définitivement le patient", color = extendedColors.critical, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1218,8 +1190,22 @@ private fun LabsTab(
 ) {
     val chronological = remember(labResults) { labResults.sortedBy { it.collectedAtEpochMillis } }
     var showEmptyLabFields by remember { mutableStateOf(false) }
+    var selectedAnalyteIdx by remember { mutableIntStateOf(0) }
+    val analyteLabels = listOf("K+", "Créatinine", "Troponine", "NT-proBNP", "Hb")
     val extendedColors = CardioTheme.colors
     val colorScheme = MaterialTheme.colorScheme
+    val latest = chronological.lastOrNull()
+    val previous = chronological.dropLast(1).lastOrNull()
+
+    fun trendArrow(cur: Float?, prev: Float?): String {
+        if (cur == null || prev == null) return ""
+        val d = cur - prev
+        return when {
+            d > 0.05f -> "↑"
+            d < -0.05f -> "↓"
+            else -> "→"
+        }
+    }
 
     TabColumn {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1228,7 +1214,7 @@ private fun LabsTab(
                 modifier = Modifier
                     .weight(1.2f)
                     .heightIn(min = 50.dp),
-                shape = MaterialTheme.shapes.small,
+                shape = RoundedCornerShape(28.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colorScheme.primary,
                     contentColor = colorScheme.onPrimary
@@ -1236,22 +1222,178 @@ private fun LabsTab(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Saisir Bilan Bio", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("+ Analyse", fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
-            Button(
+            OutlinedButton(
                 onClick = { onOpenGeminiExtractor(null) },
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 50.dp),
-                shape = MaterialTheme.shapes.small,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.secondary,
-                    contentColor = colorScheme.onSecondary
-                )
+                shape = RoundedCornerShape(28.dp),
+                border = BorderStroke(1.dp, colorScheme.primary)
             ) {
                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Extraire Bio IA", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                Text("Scanner IA", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        // Featured Analyte Curve Card (matching Image 04)
+        if (latest != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                analyteLabels.forEachIndexed { idx, label ->
+                    FilterChip(
+                        selected = selectedAnalyteIdx == idx,
+                        onClick = { selectedAnalyteIdx = idx },
+                        label = { Text(label, fontWeight = FontWeight.Bold) },
+                        shape = RoundedCornerShape(50)
+                    )
+                }
+            }
+
+            val series: List<Float> = when (selectedAnalyteIdx) {
+                0 -> chronological.mapNotNull { it.potassiumMmolL }
+                1 -> chronological.mapNotNull { it.serumCreatinineMgDl }
+                2 -> chronological.mapNotNull { it.hsTroponinNgL }
+                3 -> chronological.mapNotNull { it.ntProBnpPgMl }
+                else -> chronological.mapNotNull { it.hemoglobinGDl }
+            }
+            val latestVal = series.lastOrNull()
+            val prevVal = series.dropLast(1).lastOrNull()
+            val (unit, refText, flag) = when (selectedAnalyteIdx) {
+                0 -> Triple(
+                    "mmol/L",
+                    "3,5–5,0",
+                    when {
+                        latestVal == null -> LabFlag.NORMAL
+                        latestVal >= 6.0f || latestVal < 3.0f -> LabFlag.CRITIQUE
+                        latestVal > 5.0f -> LabFlag.HAUT
+                        latestVal < 3.5f -> LabFlag.BAS
+                        else -> LabFlag.NORMAL
+                    }
+                )
+                1 -> Triple(
+                    "mg/dL",
+                    "0,6–1,2",
+                    when {
+                        latestVal == null -> LabFlag.NORMAL
+                        latestVal >= 3.0f -> LabFlag.CRITIQUE
+                        latestVal > 1.2f -> LabFlag.HAUT
+                        else -> LabFlag.NORMAL
+                    }
+                )
+                2 -> Triple(
+                    "ng/L",
+                    "< 14",
+                    when {
+                        latestVal == null -> LabFlag.NORMAL
+                        latestVal >= 1000f -> LabFlag.CRITIQUE
+                        latestVal > 14f -> LabFlag.HAUT
+                        else -> LabFlag.NORMAL
+                    }
+                )
+                3 -> Triple(
+                    "pg/mL",
+                    "< 300",
+                    when {
+                        latestVal == null -> LabFlag.NORMAL
+                        latestVal >= 5000f -> LabFlag.CRITIQUE
+                        latestVal > 300f -> LabFlag.HAUT
+                        else -> LabFlag.NORMAL
+                    }
+                )
+                else -> Triple(
+                    "g/dL",
+                    "12,0–16,5",
+                    when {
+                        latestVal == null -> LabFlag.NORMAL
+                        latestVal < 8.0f -> LabFlag.CRITIQUE
+                        latestVal < 12.0f -> LabFlag.BAS
+                        else -> LabFlag.NORMAL
+                    }
+                )
+            }
+            val chartColor = when (flag) {
+                LabFlag.CRITIQUE -> extendedColors.critical
+                LabFlag.HAUT, LabFlag.BAS -> extendedColors.warning
+                LabFlag.NORMAL -> colorScheme.primary
+            }
+
+            CardioCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${analyteLabels[selectedAnalyteIdx]} — ${latestVal?.fmt() ?: "—"} $unit",
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                        color = chartColor
+                    )
+                    AcuityChip(label = flag.label, tone = flag.toStatusTone())
+                }
+                val trendText = if (latestVal != null && prevVal != null) {
+                    val dir = when {
+                        latestVal > prevVal -> "en hausse"
+                        latestVal < prevVal -> "en baisse"
+                        else -> "stable"
+                    }
+                    " · $dir vs ${prevVal.fmt()}"
+                } else ""
+                Text(
+                    text = "Réf. $refText · ${dateFmt.format(Date(latest.collectedAtEpochMillis))}$trendText",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = extendedColors.subtleText
+                )
+                Spacer(Modifier.height(10.dp))
+                if (series.size >= 2) {
+                    MiniAnalyteChart(
+                        values = series,
+                        lineColor = chartColor,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(110.dp)
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    )
+                } else {
+                    Text(
+                        text = "Ajoutez au moins 2 prélèvements pour afficher la courbe d'évolution.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = extendedColors.subtleText
+                    )
+                }
+            }
+
+            // Key LabRow summary cards matching Image 04
+            val latestDate = dateFmt.format(Date(latest.collectedAtEpochMillis))
+            latest.serumCreatinineMgDl?.let { v ->
+                val f = when { v >= 3.0f -> LabFlag.CRITIQUE; v > 1.2f -> LabFlag.HAUT; else -> LabFlag.NORMAL }
+                LabRow("Créatinine", "${v.fmt()} mg/dL", latestDate, "0,6–1,2", f, trendArrow(v, previous?.serumCreatinineMgDl))
+            }
+            latest.hsTroponinNgL?.let { v ->
+                val f = when { v >= 1000f -> LabFlag.CRITIQUE; v > 14f -> LabFlag.HAUT; else -> LabFlag.NORMAL }
+                LabRow("Troponine hs", "${v.toInt()} ng/L", latestDate, "< 14", f, trendArrow(v, previous?.hsTroponinNgL))
+            }
+            latest.ntProBnpPgMl?.let { v ->
+                val f = when { v >= 5000f -> LabFlag.CRITIQUE; v > 300f -> LabFlag.HAUT; else -> LabFlag.NORMAL }
+                LabRow("NT-proBNP", "${v.toInt()} pg/mL", latestDate, "< 300", f, trendArrow(v, previous?.ntProBnpPgMl))
+            }
+            latest.hemoglobinGDl?.let { v ->
+                val f = when { v < 8.0f -> LabFlag.CRITIQUE; v < 12.0f -> LabFlag.BAS; else -> LabFlag.NORMAL }
+                LabRow("Hémoglobine", "${v.fmt()} g/dL", latestDate, "12,0–16,5", f, trendArrow(v, previous?.hemoglobinGDl))
+            }
+            latest.sodiumMmolL?.let { v ->
+                val f = when { v < 125f || v > 155f -> LabFlag.CRITIQUE; v < 135f -> LabFlag.BAS; v > 145f -> LabFlag.HAUT; else -> LabFlag.NORMAL }
+                LabRow("Na+", "${v.toInt()} mmol/L", latestDate, "135–145", f, trendArrow(v, previous?.sodiumMmolL))
             }
         }
 
@@ -1259,8 +1401,8 @@ private fun LabsTab(
             onClick = onAskGeminiAnalysis,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 46.dp),
-            shape = MaterialTheme.shapes.small,
+                .heightIn(min = 48.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = extendedColors.infoContainer,
                 contentColor = extendedColors.info
@@ -1268,16 +1410,11 @@ private fun LabsTab(
         ) {
             Icon(Icons.Default.Science, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text(
-                "🔬 Demander Analyse & Cinétique Biologique à Gemini Local",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
+            Text("Analyse & Cinétique Biologique IA", fontSize = 14.sp, fontWeight = FontWeight.Bold)
         }
 
-        // Direct Photo Section for Lab Tests
         MedicalPhotoSectionCard(
-            title = "📸 Bilans Bio & Gaz du Sang",
+            title = "Bilans Bio & Gaz du Sang (Photos)",
             subtitle = "",
             categoryPrefix = MedicalPhotoStorage.CATEGORY_LAB_PHOTO,
             defaultLabelPrefix = "Photo Bilan Bio",
@@ -1288,36 +1425,21 @@ private fun LabsTab(
             onAnalyzePhotoWithGemini = onOpenGeminiExtractor
         )
 
-        SectionCard(
-            title = "Cinétique : Troponine • Créatinine • K+",
-            headerAction = {
-                FilterChip(
-                    selected = showEmptyLabFields,
-                    onClick = { showEmptyLabFields = !showEmptyLabFields },
-                    label = { Text(if (showEmptyLabFields) "Masquer vides" else "Voir tous (75)", fontSize = 11.sp) }
-                )
-            }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LegendDot(extendedColors.critical, "Troponine")
-                LegendDot(extendedColors.info, "Créatinine")
-                LegendDot(extendedColors.stable, "K+")
-            }
-            if (chronological.size >= 2) {
-                MultiBiomarkerTrendCanvas(
-                    labs = chronological,
-                    troponinColor = extendedColors.critical,
-                    creatinineColor = extendedColors.info,
-                    potassiumColor = extendedColors.stable,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp)
-                        .background(colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
-                        .padding(14.dp)
-                )
-            } else {
-                Text("Ajoutez au moins 2 bilans biologiques pour afficher la courbe d'évolution.", fontSize = 13.5.sp, color = extendedColors.subtleText)
-            }
+            Text(
+                text = "Historique complet des prélèvements",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = colorScheme.onSurface
+            )
+            FilterChip(
+                selected = showEmptyLabFields,
+                onClick = { showEmptyLabFields = !showEmptyLabFields },
+                label = { Text(if (showEmptyLabFields) "Masquer vides" else "Voir tous (75)", fontSize = 12.sp) }
+            )
         }
 
         if (chronological.isEmpty()) {
@@ -1573,6 +1695,7 @@ private fun LegendDot(color: Color, label: String) {
 private fun EchoTab(
     patient: PatientEntity,
     echoReports: List<EchoReportEntity>,
+    clinicalNotes: List<ClinicalNoteEntity> = emptyList(),
     onAddEcho: () -> Unit,
     onOpenCardiopathyGuide: () -> Unit,
     onEditEcho: (EchoReportEntity) -> Unit,
@@ -1583,6 +1706,18 @@ private fun EchoTab(
 ) {
     val extendedColors = CardioTheme.colors
     val colorScheme = MaterialTheme.colorScheme
+    val latestEcho = echoReports.maxByOrNull { it.examDateEpochMillis }
+    val ecgConclusion = remember(patient, clinicalNotes) {
+        clinicalNotes
+            .sortedByDescending { it.timestampEpochMillis }
+            .flatMap { it.objective.lines() }
+            .firstOrNull { it.contains("ECG", ignoreCase = true) }
+            ?.removePrefix("[ECG Admission] :")
+            ?.trim()
+            ?.ifBlank { null }
+            ?: if (patient.stSegmentDeviationOnEcg) "Déviation du segment ST signalée à l'admission" else "Aucune anomalie ST majeure enregistrée"
+    }
+
     TabColumn {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -1590,7 +1725,7 @@ private fun EchoTab(
                 modifier = Modifier
                     .weight(1.2f)
                     .heightIn(min = 50.dp),
-                shape = MaterialTheme.shapes.small,
+                shape = RoundedCornerShape(28.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colorScheme.primary,
                     contentColor = colorScheme.onPrimary
@@ -1598,33 +1733,102 @@ private fun EchoTab(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
-                Text("Saisir ETT / ETO", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                Text("Saisir ETT / ETO", fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
             }
-            Button(
+            OutlinedButton(
                 onClick = { onOpenGeminiExtractor(null) },
                 modifier = Modifier
                     .weight(1f)
                     .heightIn(min = 50.dp),
-                shape = MaterialTheme.shapes.small,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = colorScheme.secondary,
-                    contentColor = colorScheme.onSecondary
-                )
+                shape = RoundedCornerShape(28.dp),
+                border = BorderStroke(1.dp, colorScheme.primary)
             ) {
                 Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("Extraire ÉTT IA", fontSize = 13.5.sp, fontWeight = FontWeight.Bold)
+                Text("Extraire IA", fontSize = 14.sp, fontWeight = FontWeight.Bold)
             }
         }
 
-        // Direct Photo Section for Echo
+        // Structured Échocardiographie Card (matching Image 05)
+        if (latestEcho != null) {
+            val valvulo = buildList {
+                if (latestEcho.aorticStenosis.grade > 0) add("RAo ${latestEcho.aorticStenosis.label}")
+                if (latestEcho.mitralRegurgitation.grade > 0) add("IM ${latestEcho.mitralRegurgitation.label}")
+                if (latestEcho.tricuspidRegurgitation.grade > 0) add("IT ${latestEcho.tricuspidRegurgitation.label}")
+                if (latestEcho.aorticRegurgitation.grade > 0) add("IAo ${latestEcho.aorticRegurgitation.label}")
+            }.joinToString(" · ").ifBlank { "Aucune significative" }
+
+            CardioCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                Text(
+                    text = "Échocardiographie",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                    color = extendedColors.info
+                )
+                Spacer(Modifier.height(10.dp))
+                InfoLine("FEVG", "${latestEcho.lvefPercent.toInt()} %", bold = true)
+                HorizontalDivider(color = extendedColors.cardBorder)
+                InfoLine("DTDVG", "${latestEcho.lveddMm.toInt()} mm", bold = true)
+                HorizontalDivider(color = extendedColors.cardBorder)
+                InfoLine("PAPS", latestEcho.estimatedPaspMmHg?.let { "${it.toInt()} mmHg" } ?: "—", bold = true)
+                HorizontalDivider(color = extendedColors.cardBorder)
+                InfoLine("Valvulopathie", valvulo, bold = true)
+            }
+        }
+
+        // Structured ECG 12 dérivations Card with trace canvas (matching Image 05)
+        CardioCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            contentPadding = PaddingValues(16.dp)
+        ) {
+            Text(
+                text = "ECG 12 dérivations",
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = extendedColors.info
+            )
+            Spacer(Modifier.height(8.dp))
+            EcgTraceCanvas(
+                lineColor = colorScheme.primary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .padding(vertical = 4.dp)
+            )
+            Spacer(Modifier.height(6.dp))
+            InfoLine("FC", "${patient.admissionHeartRateBpm} /min", bold = true)
+            InfoLine("Segment ST", if (patient.stSegmentDeviationOnEcg) "Déviation ST présente" else "Isoélectrique / non signalé", bold = true)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Conclusion : $ecgConclusion",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colorScheme.onSurface
+            )
+        }
+
+        // Original Documents & Photos below (Echo + ECG)
         MedicalPhotoSectionCard(
-            title = "📸 Échocardiographie (ETT / ETO)",
+            title = "Tracés ECG 12 Dérivations (Photos)",
+            subtitle = "",
+            categoryPrefix = MedicalPhotoStorage.CATEGORY_ECG_PHOTO,
+            defaultLabelPrefix = "ECG 12 Dérivations",
+            attachments = patient.attachments,
+            accentColor = extendedColors.warning,
+            onAddAttachment = onAddAttachment,
+            onDeleteAttachment = onDeleteAttachment,
+            onAnalyzePhotoWithGemini = onOpenGeminiExtractor
+        )
+
+        MedicalPhotoSectionCard(
+            title = "Échocardiographie ETT / ETO (Photos)",
             subtitle = "",
             categoryPrefix = MedicalPhotoStorage.CATEGORY_ECHO_PHOTO,
             defaultLabelPrefix = "Photo Échographie",
             attachments = patient.attachments,
-            accentColor = colorScheme.secondary,
+            accentColor = colorScheme.primary,
             onAddAttachment = onAddAttachment,
             onDeleteAttachment = onDeleteAttachment,
             onAnalyzePhotoWithGemini = onOpenGeminiExtractor
@@ -1632,17 +1836,19 @@ private fun EchoTab(
 
         OutlinedButton(
             onClick = onOpenCardiopathyGuide,
-            modifier = Modifier.fillMaxWidth(),
-            shape = MaterialTheme.shapes.small,
-            border = BorderStroke(1.5.dp, colorScheme.secondary)
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, colorScheme.primary)
         ) {
-            Icon(Icons.Default.MonitorHeart, contentDescription = null, tint = colorScheme.secondary)
+            Icon(Icons.Default.MonitorHeart, contentDescription = null, tint = colorScheme.primary)
             Spacer(Modifier.width(8.dp))
             Text(
-                "Guide Écho Cardiopathies (16 Algorithmes : Valvulopathies • Prothèses • CMR vs PC)",
-                color = colorScheme.secondary,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 13.sp
+                "Guide Écho Cardiopathies (16 Algorithmes)",
+                color = colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp
             )
         }
 

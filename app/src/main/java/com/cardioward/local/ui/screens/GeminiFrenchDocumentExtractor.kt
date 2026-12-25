@@ -65,7 +65,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import com.cardioward.local.ui.theme.AcuityChip
+import com.cardioward.local.ui.theme.CardioStatusTone
 import com.cardioward.local.ui.theme.CardioTheme
+import com.cardioward.local.ui.theme.PrototypeHeaderBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1886,6 +1889,7 @@ fun GeminiDocumentExtractorScreen(
     var includeEcho by remember { mutableStateOf(true) }
     var includeMeds by remember { mutableStateOf(true) }
     var includeNote by remember { mutableStateOf(true) }
+    var amberFieldsVerified by remember { mutableStateOf(false) }
 
     fun triggerParse(input: String) {
         val effectiveInput = input.trim()
@@ -1905,6 +1909,7 @@ fun GeminiDocumentExtractorScreen(
         includeEcho = bundle.echoReport != null
         includeMeds = bundle.medications.isNotEmpty()
         includeNote = bundle.soapAssessment.isNotBlank() || bundle.soapSubjective.isNotBlank()
+        amberFieldsVerified = false
     }
 
     LaunchedEffect(initialSharedText) {
@@ -1945,43 +1950,10 @@ fun GeminiDocumentExtractorScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Retour", tint = Color.White)
-                        }
-                    }
-                },
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
-                            modifier = Modifier.size(34.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = "Extraction IA Gemini",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = CardioTheme.colors.headerGradientStart)
+            PrototypeHeaderBar(
+                title = "Scanner & Extraction IA",
+                subtitle = "Vérification champ par champ avant enregistrement",
+                onBack = onBack
             )
         }
     ) { innerPadding ->
@@ -2510,7 +2482,29 @@ fun GeminiDocumentExtractorScreen(
 
                         HorizontalDivider(color = CardioTheme.colors.cardBorder)
 
-                        Text("👤 Identité du Patient & Diagnostics", fontWeight = FontWeight.ExtraBold, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
+                        val isNameConfident = overrideName.trim().isNotBlank() &&
+                            !overrideName.contains("Inconnu", ignoreCase = true) &&
+                            !overrideName.contains("Patient IA", ignoreCase = true)
+                        val isAgeConfident = (overrideAge.toIntOrNull() ?: 0) in 15..110
+                        val isBedConfident = overrideRoom.trim().isNotBlank() && overrideBed.trim().isNotBlank()
+                        val hasAmberFields = !isNameConfident || !isAgeConfident || !isBedConfident
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Identité du Patient & Diagnostics",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 15.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            AcuityChip(
+                                label = if (hasAmberFields) "À VÉRIFIER" else "SÛR",
+                                tone = if (hasAmberFields) CardioStatusTone.WARNING else CardioStatusTone.STABLE
+                            )
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2518,14 +2512,14 @@ fun GeminiDocumentExtractorScreen(
                             OutlinedTextField(
                                 value = overrideName,
                                 onValueChange = { overrideName = it },
-                                label = { Text("Nom & Prénom du Patient") },
+                                label = { Text(if (isNameConfident) "Nom & Prénom (Sûr)" else "Nom & Prénom (À vérifier)") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1.6f)
                             )
                             OutlinedTextField(
                                 value = overrideAge,
                                 onValueChange = { overrideAge = it },
-                                label = { Text("Âge") },
+                                label = { Text(if (isAgeConfident) "Âge (Sûr)" else "Âge (À vérifier)") },
                                 singleLine = true,
                                 modifier = Modifier.weight(0.7f)
                             )
@@ -2537,14 +2531,14 @@ fun GeminiDocumentExtractorScreen(
                             OutlinedTextField(
                                 value = overrideRoom,
                                 onValueChange = { overrideRoom = it },
-                                label = { Text("Chambre / Unité") },
+                                label = { Text(if (isBedConfident) "Chambre (Sûr)" else "Chambre (À vérifier)") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
                             OutlinedTextField(
                                 value = overrideBed,
                                 onValueChange = { overrideBed = it },
-                                label = { Text("Lit") },
+                                label = { Text(if (isBedConfident) "Lit (Sûr)" else "Lit (À vérifier)") },
                                 singleLine = true,
                                 modifier = Modifier.weight(1f)
                             )
@@ -2712,6 +2706,34 @@ fun GeminiDocumentExtractorScreen(
                             }
                         }
 
+                        val canValidateAll = !hasAmberFields || amberFieldsVerified
+                        if (hasAmberFields) {
+                            Surface(
+                                color = CardioTheme.colors.warningContainer,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, CardioTheme.colors.warning.copy(alpha = 0.5f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { amberFieldsVerified = !amberFieldsVerified }
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = amberFieldsVerified,
+                                        onCheckedChange = { amberFieldsVerified = it }
+                                    )
+                                    Text(
+                                        text = "J'ai vérifié les champs signalés « À vérifier » avant validation",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                        color = CardioTheme.colors.warning
+                                    )
+                                }
+                            }
+                        }
+
                         Button(
                             onClick = {
                                 val finalCustomDx = overrideExtraDx.split(",")
@@ -2741,22 +2763,22 @@ fun GeminiDocumentExtractorScreen(
                                     targetPhotoCategory
                                 )
                             },
+                            enabled = canValidateAll,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 52.dp),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
                             ),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp)
                         ) {
                             Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                if (targetModeNewPatient) "✅ Créer le Patient & Enregistrer Tout"
-                                else "✅ Ajouter Toutes les Données au Patient",
-                                fontSize = 13.5.sp,
+                                text = if (canValidateAll) "Tout valider" else "Tout valider (vérifier champs ambre)",
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis

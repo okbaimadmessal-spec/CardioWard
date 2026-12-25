@@ -7,48 +7,36 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Calculate
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EventNote
-import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocalHospital
 import androidx.compose.material.icons.filled.MonitorHeart
-import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -59,26 +47,20 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,22 +68,29 @@ import androidx.compose.ui.unit.sp
 import com.cardioward.local.data.local.dao.PatientCompleteChart
 import com.cardioward.local.data.local.entity.PatientEntity
 import com.cardioward.local.data.local.entity.PatientWardStatus
-import com.cardioward.local.data.local.entity.PotassiumAlertState
 import com.cardioward.local.data.local.entity.PrimaryCardiologyDiagnosis
-import com.cardioward.local.domain.calculator.ClinicalCalculators
-import com.cardioward.local.ui.theme.CardioCard
-import com.cardioward.local.ui.theme.CardioEmptyState
-import com.cardioward.local.ui.theme.CardioMetricBadge
-import com.cardioward.local.ui.theme.CardioStatusPill
-import com.cardioward.local.ui.theme.CardioStatusTone
 import com.cardioward.local.ui.theme.CardioTheme
-import com.cardioward.local.ui.theme.CardioThemeToggleButton
-import com.cardioward.local.ui.theme.CardioWardLogo
+import com.cardioward.local.ui.theme.ConfirmDialog
+import com.cardioward.local.ui.theme.EmptyState
+import com.cardioward.local.ui.theme.PatientCard
+import com.cardioward.local.ui.theme.PrototypeHeaderBar
+import com.cardioward.local.ui.theme.SearchBar
+import com.cardioward.local.ui.theme.SectionHeader
+import com.cardioward.local.ui.theme.WardAcuity
+import com.cardioward.local.ui.theme.derivePatientAcuity
 import com.cardioward.local.ui.viewmodel.WardOverviewUiState
 
-val DangerRed = Color(0xFFC62828)
+val DangerRed = Color(0xFFDC2626)
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class PatientsFilterMode(val label: String) {
+    ALL("Tous"),
+    INSTABLE("Instable"),
+    A_SURVEILLER("À surveiller"),
+    STABLE("Stable"),
+    TODAY("À revoir aujourd'hui"),
+    DISCHARGED("Sortis")
+}
+
 @Composable
 fun WardOverviewScreen(
     uiState: WardOverviewUiState,
@@ -120,116 +109,136 @@ fun WardOverviewScreen(
     onOpenGeneralRoundNotes: () -> Unit = {},
     onOpenAmbulatory: () -> Unit = {},
     onTransferToAmbulatory: (PatientEntity) -> Unit = {},
-    onDismissExportBanner: () -> Unit
+    onDismissExportBanner: () -> Unit,
+    onSelectPatientTab: (String, Int) -> Unit = { id, _ -> onSelectPatient(id) },
+    onExportPdf: (PatientCompleteChart) -> Unit = {}
 ) {
+    // 0 = Service, 1 = Patients, 2 = Examens, 3 = Sorties
+    var selectedBottomTab by rememberSaveable { mutableIntStateOf(0) }
     var patientPendingDelete by remember { mutableStateOf<PatientEntity?>(null) }
-    var showFilterDrawer by remember { mutableStateOf(false) }
-    val showingDischarged = uiState.filterState.showDischarged
-    val activeFilterCount = listOfNotNull(
-        uiState.filterState.selectedStatus,
-        uiState.filterState.selectedDiagnosis,
-        uiState.filterState.selectedPhysician
-    ).size
-
-    val criticalCount = uiState.filteredCharts.count { !it.patient.isDischarged && it.patient.status == PatientWardStatus.CRITICAL }
-    val cathCount = uiState.filteredCharts.count {
-        !it.patient.isDischarged && (it.patient.status == PatientWardStatus.PRE_CATH || it.patient.status == PatientWardStatus.POST_INTERVENTION)
-    }
+    var patientPendingDischarge by remember { mutableStateOf<PatientEntity?>(null) }
+    var toolsMenuOpen by remember { mutableStateOf(false) }
+    var patientsFilter by remember { mutableStateOf(PatientsFilterMode.ALL) }
 
     val colorScheme = MaterialTheme.colorScheme
     val cardioColors = CardioTheme.colors
-    val themeController = CardioTheme.controller
+    val isDark = CardioTheme.controller.isDarkTheme
 
+    val allInpatients = remember(uiState.allInpatientCharts, uiState.filteredCharts) {
+        if (uiState.allInpatientCharts.isNotEmpty()) uiState.allInpatientCharts else uiState.filteredCharts
+    }
+    val activeInpatients = remember(allInpatients) { allInpatients.filter { !it.patient.isDischarged } }
+
+    val instableCount = remember(activeInpatients) {
+        activeInpatients.count { derivePatientAcuity(it) == WardAcuity.INSTABLE }
+    }
+    val surveillerCount = remember(activeInpatients) {
+        activeInpatients.count { derivePatientAcuity(it) == WardAcuity.A_SURVEILLER }
+    }
+    val sortiesCount = remember(activeInpatients) {
+        activeInpatients.count { it.patient.status == PatientWardStatus.PLANNED_DISCHARGE }
+    }
+    val examensCount = remember(activeInpatients) {
+        countPendingExamItems(activeInpatients)
+    }
+
+    // Confirmation dialogs (Annuler is default safe action)
     patientPendingDelete?.let { p ->
-        ConfirmDangerDialog(
-            title = "Supprimer le patient ?",
-            message = "${p.nameOrInitials} (${p.roomNumber} • ${p.bedNumber}) ainsi que TOUS ses bilans biologiques, comptes-rendus d'ETT, observations et prescriptions seront définitivement supprimés.\n\nAstuce : utilisez « Sortie » pour archiver le dossier.",
-            confirmLabel = "Supprimer définitivement",
+        ConfirmDialog(
+            title = "Supprimer ${p.nameOrInitials} ?",
+            message = "Le dossier de ${p.nameOrInitials} (${p.roomNumber} · ${p.bedNumber}) ainsi que tous ses bilans biologiques, échographies, observations et traitements seront définitivement supprimés.",
+            confirmLabel = "Supprimer",
             onConfirm = {
                 onDeletePatient(p)
                 patientPendingDelete = null
             },
-            onDismiss = { patientPendingDelete = null }
+            onDismiss = { patientPendingDelete = null },
+            isDestructive = true
         )
+    }
+
+    patientPendingDischarge?.let { p ->
+        ConfirmDialog(
+            title = if (p.isDischarged) "Réadmettre ${p.nameOrInitials} ?" else "Sortie de ${p.nameOrInitials} ?",
+            message = if (p.isDischarged) {
+                "Le dossier de ${p.nameOrInitials} sera replacé dans le service actif."
+            } else {
+                "Le dossier de ${p.nameOrInitials} sera archivé dans les sorties (restaurable à tout moment)."
+            },
+            confirmLabel = if (p.isDischarged) "Réadmettre" else "Confirmer la sortie",
+            onConfirm = {
+                onSetDischarged(p, !p.isDischarged)
+                patientPendingDischarge = null
+            },
+            onDismiss = { patientPendingDischarge = null },
+            isDestructive = false
+        )
+    }
+
+    val headerTitle = when (selectedBottomTab) {
+        0 -> "CardioWard"
+        1 -> "Patients"
+        2 -> "Examens"
+        else -> "Sorties"
+    }
+    val headerSubtitle = when (selectedBottomTab) {
+        0 -> if (isDark) "Service — mode nuit" else "Service — Hors ligne · données locales"
+        1 -> "Recherche + filtres d'acuité"
+        2 -> "Biologie & Écho-ECG à vérifier"
+        else -> "Aperçu avant génération / impression"
     }
 
     Scaffold(
         containerColor = colorScheme.background,
         topBar = {
-            Column {
-                TopAppBar(
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            PrototypeHeaderBar(
+                title = headerTitle,
+                subtitle = headerSubtitle,
+                extraActions = {
+                    Box {
+                        IconButton(
+                            onClick = { toolsMenuOpen = true },
+                            modifier = Modifier.size(44.dp)
                         ) {
-                            CardioWardLogo(size = 36.dp)
-                            Column {
-                                Text(
-                                    text = "CARDIOWARD",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.8.sp
-                                    ),
-                                    color = colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Service de Cardiologie",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = cardioColors.subtleText,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    },
-                    actions = {
-                        CardioThemeToggleButton(
-                            isDarkTheme = themeController.isDarkTheme,
-                            onToggle = themeController.onToggleTheme,
-                            tint = colorScheme.onSurfaceVariant
-                        )
-                        IconButton(onClick = onOpenGeneralRoundNotes) {
                             Icon(
-                                imageVector = Icons.Default.EventNote,
-                                contentDescription = "Visite Générale & Notes",
-                                tint = cardioColors.warning
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Outils cliniques",
+                                tint = Color.White
                             )
                         }
-                        Button(
-                            onClick = onOpenGeminiExtractor,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colorScheme.primary,
-                                contentColor = colorScheme.onPrimary
-                            ),
-                            shape = RoundedCornerShape(10.dp),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .height(34.dp)
+                        DropdownMenu(
+                            expanded = toolsMenuOpen,
+                            onDismissRequest = { toolsMenuOpen = false }
                         ) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(
-                                text = "Doc IA",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1,
-                                softWrap = false
+                            DropdownMenuItem(
+                                text = { Text("Scanner / Extraire Document IA") },
+                                leadingIcon = { Icon(Icons.Default.AutoAwesome, null, tint = colorScheme.primary) },
+                                onClick = { toolsMenuOpen = false; onOpenGeminiExtractor() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Suivi Ambulatoire (${uiState.ambulatoryCount})") },
+                                leadingIcon = { Icon(Icons.Default.Favorite, null, tint = colorScheme.primary) },
+                                onClick = { toolsMenuOpen = false; onOpenAmbulatory() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Visite Générale & Notes") },
+                                leadingIcon = { Icon(Icons.Default.EventNote, null, tint = cardioColors.warning) },
+                                onClick = { toolsMenuOpen = false; onOpenGeneralRoundNotes() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Scores & Guide Écho") },
+                                leadingIcon = { Icon(Icons.Default.Calculate, null, tint = cardioColors.info) },
+                                onClick = { toolsMenuOpen = false; onOpenProtocols(ClinicalProtocolSection.CARDIOLOGY_SCORES) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Urgence RCP") },
+                                leadingIcon = { Icon(Icons.Default.Bolt, null, tint = cardioColors.critical) },
+                                onClick = { toolsMenuOpen = false; onOpenProtocols(ClinicalProtocolSection.ADULT_CPR) }
                             )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = colorScheme.surface,
-                        titleContentColor = colorScheme.onSurface
-                    )
-                )
-                HorizontalDivider(color = cardioColors.cardBorder)
-            }
+                    }
+                }
+            )
         },
         bottomBar = {
             Column {
@@ -239,94 +248,70 @@ fun WardOverviewScreen(
                     contentColor = colorScheme.onSurface,
                     tonalElevation = 0.dp
                 ) {
-                    NavigationBarItem(
-                        selected = !showingDischarged,
-                        onClick = { onShowDischargedToggled(false) },
-                        icon = { Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                        label = {
-                            Text(
-                                text = "Salle",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        },
-                        alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = colorScheme.primary,
-                            selectedTextColor = colorScheme.primary,
-                            indicatorColor = colorScheme.primaryContainer,
-                            unselectedIconColor = colorScheme.onSurfaceVariant,
-                            unselectedTextColor = colorScheme.onSurfaceVariant
-                        )
+                    val navColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = colorScheme.primary,
+                        selectedTextColor = colorScheme.primary,
+                        indicatorColor = colorScheme.primaryContainer,
+                        unselectedIconColor = cardioColors.subtleText,
+                        unselectedTextColor = cardioColors.subtleText
                     )
                     NavigationBarItem(
-                        selected = false,
-                        onClick = onOpenAmbulatory,
-                        icon = { Icon(Icons.Default.Favorite, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                        label = {
-                            Text(
-                                text = "Ambulatoire",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        },
+                        selected = selectedBottomTab == 0,
+                        onClick = { selectedBottomTab = 0 },
+                        icon = { Icon(Icons.Default.LocalHospital, contentDescription = "Service", modifier = Modifier.size(22.dp)) },
+                        label = { Text("Service", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1) },
                         alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            unselectedIconColor = colorScheme.secondary,
-                            unselectedTextColor = colorScheme.secondary
-                        )
+                        colors = navColors
                     )
                     NavigationBarItem(
-                        selected = false,
-                        onClick = { onOpenProtocols(ClinicalProtocolSection.CARDIOLOGY_SCORES) },
-                        icon = { Icon(Icons.Default.Calculate, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                        label = {
-                            Text(
-                                text = "Scores & Écho",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        },
+                        selected = selectedBottomTab == 1,
+                        onClick = { selectedBottomTab = 1 },
+                        icon = { Icon(Icons.Default.People, contentDescription = "Patients", modifier = Modifier.size(22.dp)) },
+                        label = { Text("Patients", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1) },
                         alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            unselectedIconColor = cardioColors.info,
-                            unselectedTextColor = cardioColors.info
-                        )
+                        colors = navColors
                     )
                     NavigationBarItem(
-                        selected = false,
-                        onClick = { onOpenProtocols(ClinicalProtocolSection.ADULT_CPR) },
-                        icon = { Icon(Icons.Default.Bolt, contentDescription = null, modifier = Modifier.size(22.dp)) },
-                        label = {
-                            Text(
-                                text = "Urgence RCP",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1
-                            )
-                        },
+                        selected = selectedBottomTab == 2,
+                        onClick = { selectedBottomTab = 2 },
+                        icon = { Icon(Icons.Default.Science, contentDescription = "Examens", modifier = Modifier.size(22.dp)) },
+                        label = { Text("Examens", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1) },
                         alwaysShowLabel = true,
-                        colors = NavigationBarItemDefaults.colors(
-                            unselectedIconColor = cardioColors.critical,
-                            unselectedTextColor = cardioColors.critical
-                        )
+                        colors = navColors
+                    )
+                    NavigationBarItem(
+                        selected = selectedBottomTab == 3,
+                        onClick = { selectedBottomTab = 3 },
+                        icon = { Icon(Icons.Default.Description, contentDescription = "Sorties", modifier = Modifier.size(22.dp)) },
+                        label = { Text("Sorties", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1) },
+                        alwaysShowLabel = true,
+                        colors = navColors
                     )
                 }
             }
         },
         floatingActionButton = {
-            if (!showingDischarged) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddNewPatient,
-                    icon = { Icon(Icons.Default.PersonAdd, contentDescription = null) },
-                    text = { Text("Admettre", fontWeight = FontWeight.ExtraBold, fontSize = 13.5.sp) },
-                    containerColor = colorScheme.primary,
-                    contentColor = colorScheme.onPrimary,
-                    shape = MaterialTheme.shapes.medium
-                )
+            when (selectedBottomTab) {
+                1 -> {
+                    ExtendedFloatingActionButton(
+                        onClick = onAddNewPatient,
+                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        text = { Text("Patient", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) },
+                        containerColor = colorScheme.primary,
+                        contentColor = colorScheme.onPrimary,
+                        shape = RoundedCornerShape(28.dp)
+                    )
+                }
+                2 -> {
+                    ExtendedFloatingActionButton(
+                        onClick = onOpenGeminiExtractor,
+                        icon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                        text = { Text("Scanner", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp) },
+                        containerColor = colorScheme.primary,
+                        contentColor = colorScheme.onPrimary,
+                        shape = RoundedCornerShape(28.dp)
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -336,317 +321,220 @@ fun WardOverviewScreen(
                 .padding(innerPadding)
                 .background(colorScheme.background)
         ) {
-            // Compact Sleek Cockpit KPI Strip
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(cardioColors.headerGradientStart, cardioColors.headerGradientEnd)
-                        )
-                    )
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            uiState.lastExportMessage?.let { msg ->
+                Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    MessageBanner(message = msg, onDismiss = onDismissExportBanner)
+                }
+            }
+
+            when (selectedBottomTab) {
+                0 -> ServiceWardBoardTab(
+                    activeCharts = activeInpatients,
+                    searchQuery = uiState.filterState.searchQuery,
+                    onSearchQueryChanged = onSearchQueryChanged,
+                    instableCount = instableCount,
+                    surveillerCount = surveillerCount,
+                    sortiesCount = sortiesCount,
+                    examensCount = examensCount,
+                    onTapInstables = {
+                        patientsFilter = PatientsFilterMode.INSTABLE
+                        selectedBottomTab = 1
+                    },
+                    onTapSurveiller = {
+                        patientsFilter = PatientsFilterMode.A_SURVEILLER
+                        selectedBottomTab = 1
+                    },
+                    onTapSorties = { selectedBottomTab = 3 },
+                    onTapExamens = { selectedBottomTab = 2 },
+                    onSelectPatient = onSelectPatient,
+                    onAddNewPatient = onAddNewPatient,
+                    onEditPatient = onEditPatient,
+                    onTransferToAmbulatory = onTransferToAmbulatory,
+                    onRequestDischarge = { patientPendingDischarge = it },
+                    onRequestDelete = { patientPendingDelete = it }
+                )
+
+                1 -> PatientsListTab(
+                    allInpatients = allInpatients,
+                    recentPatientIds = uiState.recentPatientIds,
+                    searchQuery = uiState.filterState.searchQuery,
+                    onSearchQueryChanged = onSearchQueryChanged,
+                    selectedFilter = patientsFilter,
+                    onFilterSelected = { mode ->
+                        patientsFilter = mode
+                        onShowDischargedToggled(mode == PatientsFilterMode.DISCHARGED)
+                    },
+                    onSelectPatient = onSelectPatient,
+                    onAddNewPatient = onAddNewPatient,
+                    onEditPatient = onEditPatient,
+                    onTransferToAmbulatory = onTransferToAmbulatory,
+                    onRequestDischarge = { patientPendingDischarge = it },
+                    onRequestDelete = { patientPendingDelete = it }
+                )
+
+                2 -> WardExamensTabContent(
+                    charts = allInpatients,
+                    onOpenPatientExamens = { id -> onSelectPatientTab(id, 1) },
+                    onOpenPatientEchoEcg = { id -> onSelectPatientTab(id, 2) },
+                    onOpenScanner = onOpenGeminiExtractor
+                )
+
+                else -> WardSortiesTabContent(
+                    allInpatientCharts = allInpatients,
+                    onExportPdf = onExportPdf,
+                    onOpenPatientDetail = onSelectPatient
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServiceWardBoardTab(
+    activeCharts: List<PatientCompleteChart>,
+    searchQuery: String,
+    onSearchQueryChanged: (String) -> Unit,
+    instableCount: Int,
+    surveillerCount: Int,
+    sortiesCount: Int,
+    examensCount: Int,
+    onTapInstables: () -> Unit,
+    onTapSurveiller: () -> Unit,
+    onTapSorties: () -> Unit,
+    onTapExamens: () -> Unit,
+    onSelectPatient: (String) -> Unit,
+    onAddNewPatient: () -> Unit,
+    onEditPatient: (PatientEntity) -> Unit,
+    onTransferToAmbulatory: (PatientEntity) -> Unit,
+    onRequestDischarge: (PatientEntity) -> Unit,
+    onRequestDelete: (PatientEntity) -> Unit
+) {
+    val cardioColors = CardioTheme.colors
+    val query = searchQuery.trim()
+    val filtered = remember(activeCharts, query) {
+        if (query.isBlank()) activeCharts
+        else activeCharts.filter { c ->
+            val p = c.patient
+            p.nameOrInitials.contains(query, ignoreCase = true) ||
+                p.bedNumber.contains(query, ignoreCase = true) ||
+                p.roomNumber.contains(query, ignoreCase = true) ||
+                p.allDiagnosisLabels.any { it.contains(query, ignoreCase = true) } ||
+                p.attendingPhysician.contains(query, ignoreCase = true)
+        }
+    }
+
+    val grouped = remember(filtered) {
+        filtered.groupBy { derivePatientAcuity(it) }
+    }
+    val instables = grouped[WardAcuity.INSTABLE].orEmpty()
+    val aSurveiller = grouped[WardAcuity.A_SURVEILLER].orEmpty()
+    val stables = grouped[WardAcuity.STABLE].orEmpty()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 4 Summary Count Cards (matching Image 01)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    WardKpiTile(
-                        label = "SALLE",
-                        value = uiState.activeCount.toString(),
-                        accent = Color(0xFF38BDF8),
-                        selected = !showingDischarged && uiState.filterState.selectedStatus == null,
-                        onClick = {
-                            onShowDischargedToggled(false)
-                            if (uiState.filterState.selectedStatus != null) {
-                                onStatusFilterSelected(uiState.filterState.selectedStatus)
-                            }
-                        },
-                        modifier = Modifier.weight(1f)
-                    )
-                    WardKpiTile(
-                        label = "CRITIQUE",
-                        value = criticalCount.toString(),
-                        accent = Color(0xFFFB7185),
-                        selected = uiState.filterState.selectedStatus == PatientWardStatus.CRITICAL,
-                        onClick = { onStatusFilterSelected(PatientWardStatus.CRITICAL) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    WardKpiTile(
-                        label = "CORO / KT",
-                        value = cathCount.toString(),
-                        accent = Color(0xFFFBBF24),
-                        selected = uiState.filterState.selectedStatus == PatientWardStatus.PRE_CATH,
-                        onClick = { onStatusFilterSelected(PatientWardStatus.PRE_CATH) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    WardKpiTile(
-                        label = "SORTIS",
-                        value = uiState.dischargedCount.toString(),
-                        accent = Color(0xFF94A3B8),
-                        selected = showingDischarged,
-                        onClick = { onShowDischargedToggled(true) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    WardKpiTile(
-                        label = "CONSULT.",
-                        value = uiState.ambulatoryCount.toString(),
-                        accent = Color(0xFF2DD4BF),
-                        selected = false,
-                        onClick = onOpenAmbulatory,
-                        modifier = Modifier.weight(1f)
+                SummaryCountCard(
+                    count = instableCount,
+                    label = "Instables",
+                    accentColor = cardioColors.critical,
+                    onClick = onTapInstables,
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryCountCard(
+                    count = surveillerCount,
+                    label = "Surveiller",
+                    accentColor = cardioColors.warning,
+                    onClick = onTapSurveiller,
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryCountCard(
+                    count = sortiesCount,
+                    label = "Sorties",
+                    accentColor = cardioColors.stable,
+                    onClick = onTapSorties,
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryCountCard(
+                    count = examensCount,
+                    label = "Examens",
+                    accentColor = cardioColors.info,
+                    onClick = onTapExamens,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+
+        // Instant Offline SearchBar
+        item {
+            SearchBar(
+                query = searchQuery,
+                onQueryChange = onSearchQueryChanged,
+                placeholder = "Rechercher nom, lit, diagnostic..."
+            )
+        }
+
+        if (filtered.isEmpty()) {
+            item {
+                EmptyState(
+                    title = if (activeCharts.isEmpty()) "Aucun patient dans le service" else "Aucun résultat",
+                    description = if (activeCharts.isEmpty()) {
+                        "Ajoutez un patient pour démarrer le tableau de bord du service."
+                    } else {
+                        "Aucun patient ne correspond à « $query »."
+                    },
+                    icon = Icons.Default.MonitorHeart,
+                    actionLabel = if (activeCharts.isEmpty()) "+ Ajouter un patient" else null,
+                    onAction = if (activeCharts.isEmpty()) onAddNewPatient else null
+                )
+            }
+        } else {
+            if (instables.isNotEmpty()) {
+                item { SectionHeader(title = "INSTABLES", color = cardioColors.critical) }
+                items(instables, key = { it.patient.patientId }) { chart ->
+                    PatientCard(
+                        chart = chart,
+                        onClick = { onSelectPatient(chart.patient.patientId) },
+                        onEdit = { onEditPatient(chart.patient) },
+                        onTransferToAmbulatory = { onTransferToAmbulatory(chart.patient) },
+                        onToggleDischarge = { onRequestDischarge(chart.patient) },
+                        onDelete = { onRequestDelete(chart.patient) }
                     )
                 }
             }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 12.dp)
-            ) {
-                uiState.lastExportMessage?.let { msg ->
-                    MessageBanner(message = msg, onDismiss = onDismissExportBanner)
-                }
-
-                // Unified Search + Filter Toggle Bar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 10.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = uiState.filterState.searchQuery,
-                        onValueChange = onSearchQueryChanged,
-                        modifier = Modifier.weight(1f),
-                        placeholder = {
-                            Text(
-                                "Rechercher patient, lit…",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = cardioColors.subtleText,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = null,
-                                tint = colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = colorScheme.surface,
-                            unfocusedContainerColor = colorScheme.surface,
-                            focusedBorderColor = colorScheme.primary,
-                            unfocusedBorderColor = cardioColors.cardBorder,
-                            focusedTextColor = colorScheme.onSurface,
-                            unfocusedTextColor = colorScheme.onSurface
-                        )
+            if (aSurveiller.isNotEmpty()) {
+                item { SectionHeader(title = "À SURVEILLER", color = cardioColors.warning) }
+                items(aSurveiller, key = { it.patient.patientId }) { chart ->
+                    PatientCard(
+                        chart = chart,
+                        onClick = { onSelectPatient(chart.patient.patientId) },
+                        onEdit = { onEditPatient(chart.patient) },
+                        onTransferToAmbulatory = { onTransferToAmbulatory(chart.patient) },
+                        onToggleDischarge = { onRequestDischarge(chart.patient) },
+                        onDelete = { onRequestDelete(chart.patient) }
                     )
-                    Button(
-                        onClick = { showFilterDrawer = !showFilterDrawer },
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.height(50.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = when {
-                                showFilterDrawer -> colorScheme.primary
-                                activeFilterCount > 0 -> colorScheme.secondary
-                                else -> colorScheme.surface
-                            },
-                            contentColor = when {
-                                showFilterDrawer -> colorScheme.onPrimary
-                                activeFilterCount > 0 -> colorScheme.onSecondary
-                                else -> colorScheme.onSurface
-                            }
-                        ),
-                        border = BorderStroke(
-                            1.dp,
-                            if (showFilterDrawer || activeFilterCount > 0) Color.Transparent else cardioColors.cardBorder
-                        ),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
-                    ) {
-                        Icon(Icons.Default.FilterList, contentDescription = "Filtres", modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            if (activeFilterCount > 0) "Filtres ($activeFilterCount)" else "Filtres",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-                    if (activeFilterCount > 0 && !showFilterDrawer) {
-                        OutlinedButton(
-                            onClick = {
-                                uiState.filterState.selectedStatus?.let { onStatusFilterSelected(it) }
-                                uiState.filterState.selectedDiagnosis?.let { onDiagnosisFilterSelected(it) }
-                                uiState.filterState.selectedPhysician?.let { onPhysicianFilterSelected(it) }
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.height(50.dp),
-                            border = BorderStroke(1.dp, cardioColors.critical.copy(alpha = 0.45f)),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = cardioColors.criticalContainer,
-                                contentColor = cardioColors.critical
-                            ),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
-                        ) {
-                            Text("✕", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                        }
-                    }
                 }
+            }
 
-                // Organized Collapsible Filter Panel
-                if (showFilterDrawer) {
-                    CardioCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 10.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        contentPadding = PaddingValues(12.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "Filtrer par Statut :",
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = cardioColors.subtleText
-                                )
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    if (activeFilterCount > 0) {
-                                        TextButton(
-                                            onClick = {
-                                                uiState.filterState.selectedStatus?.let { onStatusFilterSelected(it) }
-                                                uiState.filterState.selectedDiagnosis?.let { onDiagnosisFilterSelected(it) }
-                                                uiState.filterState.selectedPhysician?.let { onPhysicianFilterSelected(it) }
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                                        ) {
-                                            Text(
-                                                "Réinitialiser",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = cardioColors.critical
-                                            )
-                                        }
-                                    }
-                                    TextButton(
-                                        onClick = { showFilterDrawer = false },
-                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                                    ) {
-                                        Text(
-                                            "Fermer ▲",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colorScheme.primary
-                                        )
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                PatientWardStatus.entries.forEach { status ->
-                                    FilterChip(
-                                        selected = uiState.filterState.selectedStatus == status,
-                                        onClick = { onStatusFilterSelected(status) },
-                                        label = {
-                                            Text(
-                                                status.label,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = colorScheme.primaryContainer,
-                                            selectedLabelColor = colorScheme.onPrimaryContainer
-                                        )
-                                    )
-                                }
-                            }
-                            Text(
-                                "Filtrer par Diagnostic :",
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = cardioColors.subtleText
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                PrimaryCardiologyDiagnosis.entries.forEach { dx ->
-                                    FilterChip(
-                                        selected = uiState.filterState.selectedDiagnosis == dx,
-                                        onClick = { onDiagnosisFilterSelected(dx) },
-                                        label = { Text(dx.displayName, fontSize = 11.5.sp) },
-                                        colors = FilterChipDefaults.filterChipColors(
-                                            selectedContainerColor = colorScheme.secondaryContainer,
-                                            selectedLabelColor = colorScheme.onSecondaryContainer
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (uiState.filteredCharts.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CardioEmptyState(
-                            title = when {
-                                showingDischarged -> "Aucun patient sorti archivé."
-                                uiState.activeCount == 0 -> "Le service est actuellement vide."
-                                else -> "Aucun patient ne correspond aux filtres actifs."
-                            },
-                            description = when {
-                                showingDischarged -> "Les dossiers archivés après sortie apparaîtront ici."
-                                uiState.activeCount == 0 -> "Admettez un patient pour démarrer le suivi clinique de la salle."
-                                else -> "Essayez de modifier la recherche ou de réinitialiser les filtres."
-                            },
-                            icon = Icons.Default.MonitorHeart,
-                            actionLabel = if (!showingDischarged) "Admettre un Premier Patient" else null,
-                            onAction = if (!showingDischarged) onAddNewPatient else null
-                        )
-                    }
-                } else {
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 330.dp),
-                        contentPadding = PaddingValues(top = 2.dp, bottom = 96.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(items = uiState.filteredCharts, key = { it.patient.patientId }) { chart ->
-                            WardBedPatientCard(
-                                chart = chart,
-                                onOpen = { onSelectPatient(chart.patient.patientId) },
-                                onEdit = { onEditPatient(chart.patient) },
-                                onToggleDischarge = { onSetDischarged(chart.patient, !chart.patient.isDischarged) },
-                                onTransferToAmbulatory = { onTransferToAmbulatory(chart.patient) },
-                                onDelete = { patientPendingDelete = chart.patient }
-                            )
-                        }
-                    }
+            if (stables.isNotEmpty()) {
+                item { SectionHeader(title = "STABLES", color = cardioColors.stable) }
+                items(stables, key = { it.patient.patientId }) { chart ->
+                    PatientCard(
+                        chart = chart,
+                        onClick = { onSelectPatient(chart.patient.patientId) },
+                        onEdit = { onEditPatient(chart.patient) },
+                        onTransferToAmbulatory = { onTransferToAmbulatory(chart.patient) },
+                        onToggleDischarge = { onRequestDischarge(chart.patient) },
+                        onDelete = { onRequestDelete(chart.patient) }
+                    )
                 }
             }
         }
@@ -654,37 +542,190 @@ fun WardOverviewScreen(
 }
 
 @Composable
-private fun WardKpiTile(
+private fun PatientsListTab(
+    allInpatients: List<PatientCompleteChart>,
+    recentPatientIds: List<String>,
+    searchQuery: String,
+    onSearchQueryChanged: (String) -> Unit,
+    selectedFilter: PatientsFilterMode,
+    onFilterSelected: (PatientsFilterMode) -> Unit,
+    onSelectPatient: (String) -> Unit,
+    onAddNewPatient: () -> Unit,
+    onEditPatient: (PatientEntity) -> Unit,
+    onTransferToAmbulatory: (PatientEntity) -> Unit,
+    onRequestDischarge: (PatientEntity) -> Unit,
+    onRequestDelete: (PatientEntity) -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val query = searchQuery.trim()
+
+    val filtered = remember(allInpatients, query, selectedFilter) {
+        allInpatients.filter { chart ->
+            val p = chart.patient
+            val matchesFilter = when (selectedFilter) {
+                PatientsFilterMode.ALL -> !p.isDischarged
+                PatientsFilterMode.INSTABLE -> !p.isDischarged && derivePatientAcuity(chart) == WardAcuity.INSTABLE
+                PatientsFilterMode.A_SURVEILLER -> !p.isDischarged && derivePatientAcuity(chart) == WardAcuity.A_SURVEILLER
+                PatientsFilterMode.STABLE -> !p.isDischarged && derivePatientAcuity(chart) == WardAcuity.STABLE
+                PatientsFilterMode.TODAY -> !p.isDischarged && (
+                    chart.clinicalNotes.maxByOrNull { it.timestampEpochMillis }
+                        ?.handoffTodos?.any { !it.isCompleted } == true ||
+                        derivePatientAcuity(chart) == WardAcuity.INSTABLE
+                    )
+                PatientsFilterMode.DISCHARGED -> p.isDischarged
+            }
+            val matchesQuery = query.isBlank() ||
+                p.nameOrInitials.contains(query, ignoreCase = true) ||
+                p.bedNumber.contains(query, ignoreCase = true) ||
+                p.roomNumber.contains(query, ignoreCase = true) ||
+                p.allDiagnosisLabels.any { it.contains(query, ignoreCase = true) } ||
+                p.attendingPhysician.contains(query, ignoreCase = true)
+            matchesFilter && matchesQuery
+        }.sortedBy { derivePatientAcuity(it).sortOrder }
+    }
+
+    val recents = remember(allInpatients, recentPatientIds) {
+        val byId = allInpatients.associateBy { it.patient.patientId }
+        val fromHistory = recentPatientIds.mapNotNull { byId[it] }
+        if (fromHistory.isNotEmpty()) fromHistory.take(5)
+        else allInpatients.filter { !it.patient.isDischarged }
+            .sortedByDescending { it.patient.admissionEpochMillis }
+            .take(5)
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            SearchBar(
+                query = searchQuery,
+                onQueryChange = onSearchQueryChanged,
+                placeholder = "Rechercher nom, lit, diagnostic..."
+            )
+        }
+
+        // Acuity filter chips (matching Image 02)
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PatientsFilterMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = selectedFilter == mode,
+                        onClick = { onFilterSelected(mode) },
+                        label = {
+                            Text(
+                                text = mode.label,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold)
+                            )
+                        },
+                        shape = RoundedCornerShape(50),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = colorScheme.primary,
+                            selectedLabelColor = colorScheme.onPrimary,
+                            containerColor = colorScheme.surface,
+                            labelColor = colorScheme.onSurface
+                        ),
+                        modifier = Modifier.heightIn(min = 42.dp)
+                    )
+                }
+            }
+        }
+
+        if (query.isBlank() && selectedFilter == PatientsFilterMode.ALL && recents.isNotEmpty()) {
+            item {
+                SectionHeader(title = "Récents", color = colorScheme.onSurface)
+            }
+            items(recents, key = { "recent_${it.patient.patientId}" }) { chart ->
+                PatientCard(
+                    chart = chart,
+                    onClick = { onSelectPatient(chart.patient.patientId) },
+                    onEdit = { onEditPatient(chart.patient) },
+                    onTransferToAmbulatory = { onTransferToAmbulatory(chart.patient) },
+                    onToggleDischarge = { onRequestDischarge(chart.patient) },
+                    onDelete = { onRequestDelete(chart.patient) }
+                )
+            }
+        }
+
+        val remaining = if (query.isBlank() && selectedFilter == PatientsFilterMode.ALL) {
+            val recentSet = recents.map { it.patient.patientId }.toSet()
+            filtered.filterNot { it.patient.patientId in recentSet }
+        } else {
+            filtered
+        }
+
+        if (filtered.isEmpty()) {
+            item {
+                EmptyState(
+                    title = "Aucun patient trouvé",
+                    description = "Ajoutez un patient ou modifiez vos critères de recherche.",
+                    icon = Icons.Default.People,
+                    actionLabel = "+ Ajouter",
+                    onAction = onAddNewPatient
+                )
+            }
+        } else if (remaining.isNotEmpty()) {
+            if (query.isBlank() && selectedFilter == PatientsFilterMode.ALL) {
+                item { SectionHeader(title = "Tous les patients", color = colorScheme.onSurface) }
+            }
+            items(remaining, key = { it.patient.patientId }) { chart ->
+                PatientCard(
+                    chart = chart,
+                    onClick = { onSelectPatient(chart.patient.patientId) },
+                    onEdit = { onEditPatient(chart.patient) },
+                    onTransferToAmbulatory = { onTransferToAmbulatory(chart.patient) },
+                    onToggleDischarge = { onRequestDischarge(chart.patient) },
+                    onDelete = { onRequestDelete(chart.patient) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryCountCard(
+    count: Int,
     label: String,
-    value: String,
-    accent: Color,
-    selected: Boolean,
+    accentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val colorScheme = MaterialTheme.colorScheme
+    val cardioColors = CardioTheme.colors
     Surface(
-        modifier = modifier.clickable(onClick = onClick),
-        color = if (selected) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f),
-        border = BorderStroke(1.dp, if (selected) accent else Color.White.copy(alpha = 0.14f)),
-        shape = RoundedCornerShape(12.dp)
+        modifier = modifier
+            .heightIn(min = 78.dp)
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = colorScheme.surface,
+        border = BorderStroke(1.dp, cardioColors.cardBorder)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 7.dp, horizontal = 4.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
-                text = value,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White
+                text = count.toString(),
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 24.sp
+                ),
+                color = accentColor
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = label,
-                fontSize = 9.2.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = accent,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                color = cardioColors.subtleText,
                 maxLines = 1,
-                softWrap = false
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -699,7 +740,7 @@ fun MessageBanner(message: String, onDismiss: () -> Unit) {
         border = BorderStroke(1.dp, cardioColors.stable.copy(alpha = 0.35f)),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = 4.dp)
     ) {
         Row(
             modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
@@ -728,360 +769,12 @@ fun ConfirmDangerDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val cardioColors = CardioTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = cardioColors.critical) },
-        title = {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-        },
-        text = {
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        },
-        confirmButton = {
-            Button(
-                onClick = onConfirm,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
-                ),
-                shape = RoundedCornerShape(10.dp)
-            ) { Text(confirmLabel, fontWeight = FontWeight.Bold) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Annuler") }
-        }
+    ConfirmDialog(
+        title = title,
+        message = message,
+        confirmLabel = confirmLabel,
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        isDestructive = true
     )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WardBedPatientCard(
-    chart: PatientCompleteChart,
-    onOpen: () -> Unit,
-    onEdit: () -> Unit,
-    onToggleDischarge: () -> Unit,
-    onTransferToAmbulatory: () -> Unit = {},
-    onDelete: () -> Unit
-) {
-    val patient = chart.patient
-    val latestLab = chart.labResults.maxByOrNull { it.collectedAtEpochMillis }
-    val latestEcho = chart.echoReports.maxByOrNull { it.examDateEpochMillis }
-    val latestNote = chart.clinicalNotes.maxByOrNull { it.timestampEpochMillis }
-    val urgentTodoCount = latestNote?.handoffTodos?.count { !it.isCompleted && it.isUrgent } ?: 0
-    val graceResult = ClinicalCalculators.calculateGraceScore(patient, latestLab)
-    val isKAlert = latestLab?.potassiumAlertState != null &&
-        latestLab.potassiumAlertState != PotassiumAlertState.NORMOKALEMIA
-
-    val colorScheme = MaterialTheme.colorScheme
-    val cardioColors = CardioTheme.colors
-
-    val statusTone = when {
-        patient.isDischarged -> CardioStatusTone.NEUTRAL
-        patient.status == PatientWardStatus.CRITICAL -> CardioStatusTone.CRITICAL
-        patient.status == PatientWardStatus.PRE_CATH -> CardioStatusTone.WARNING
-        patient.status == PatientWardStatus.POST_INTERVENTION -> CardioStatusTone.INFO
-        patient.status == PatientWardStatus.STABLE -> CardioStatusTone.STABLE
-        patient.status == PatientWardStatus.PLANNED_DISCHARGE -> CardioStatusTone.SECONDARY
-        else -> CardioStatusTone.NEUTRAL
-    }
-
-    val acuityStripeColor = when {
-        patient.isDischarged -> colorScheme.outline
-        patient.status == PatientWardStatus.CRITICAL -> cardioColors.critical
-        patient.status == PatientWardStatus.PRE_CATH -> cardioColors.warning
-        patient.status == PatientWardStatus.POST_INTERVENTION -> cardioColors.info
-        patient.status == PatientWardStatus.STABLE -> cardioColors.stable
-        patient.status == PatientWardStatus.PLANNED_DISCHARGE -> colorScheme.secondary
-        else -> colorScheme.outline
-    }
-
-    val monogram = patient.nameOrInitials
-        .trim()
-        .take(2)
-        .uppercase()
-        .ifBlank { "PT" }
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(
-            width = if (patient.status.isUrgent && !patient.isDischarged) 1.5.dp else 1.dp,
-            color = if (patient.status.isUrgent && !patient.isDischarged) acuityStripeColor.copy(alpha = 0.55f) else cardioColors.cardBorder
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surface)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(IntrinsicSize.Min)
-        ) {
-            // Acuity-colored left accent stripe
-            Box(
-                modifier = Modifier
-                    .width(5.dp)
-                    .fillMaxHeight()
-                    .background(acuityStripeColor)
-            )
-
-            Column(modifier = Modifier.weight(1f)) {
-                // Tappable body opens the full chart
-                Column(
-                    modifier = Modifier
-                        .clickable(onClick = onOpen)
-                        .padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            color = colorScheme.tertiary,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = "${patient.roomNumber} • ${patient.bedNumber}",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = colorScheme.onTertiary,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (patient.attachments.isNotEmpty()) {
-                                CardioStatusPill(
-                                    text = "📷 ${patient.attachments.size}",
-                                    tone = CardioStatusTone.PRIMARY,
-                                    leadingDot = false
-                                )
-                            }
-                            CardioStatusPill(
-                                text = if (patient.isDischarged) "SORTI" else patient.effectiveStatusLabel.uppercase(),
-                                tone = statusTone,
-                                leadingDot = !patient.isDischarged
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(colorScheme.primary, colorScheme.secondary)
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = monogram,
-                                color = Color.White,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = patient.nameOrInitials,
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                ),
-                                color = colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "${patient.age} ans (${patient.sex.label}) • ${patient.weightKg.toInt()} kg • ${patient.attendingPhysician}",
-                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                                color = colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = "ID: ${patient.patientId} • PA ${patient.admissionSystolicBpMmHg}/${patient.admissionDiastolicBpMmHg} • FC ${patient.admissionHeartRateBpm}",
-                                fontSize = 11.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = cardioColors.subtleText,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    if (patient.primaryDiagnoses.isNotEmpty() || patient.customDiagnoses.isNotEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            patient.primaryDiagnoses.forEach { dx ->
-                                CardioStatusPill(
-                                    text = dx.displayName,
-                                    tone = CardioStatusTone.INFO,
-                                    leadingDot = false
-                                )
-                            }
-                            val visibleCustomDx = patient.customDiagnoses.take(3)
-                            visibleCustomDx.forEach { customDx ->
-                                CardioStatusPill(
-                                    text = customDx,
-                                    tone = CardioStatusTone.PRIMARY,
-                                    leadingDot = false
-                                )
-                            }
-                            if (patient.customDiagnoses.size > 3) {
-                                CardioStatusPill(
-                                    text = "+${patient.customDiagnoses.size - 3}",
-                                    tone = CardioStatusTone.NEUTRAL,
-                                    leadingDot = false
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    val lvefAlert = latestEcho?.lvefPercent?.let { it < 40f } ?: false
-                    val tropoAlert = latestLab?.hsTroponinNgL?.let { it > 14f } ?: false
-                    val egfrAlert = latestLab?.calculatedEgfrMlMin?.let { it < 60f } ?: false
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        CardioMetricBadge(
-                            modifier = Modifier.weight(1f),
-                            label = "FEVG",
-                            value = latestEcho?.let { "${it.lvefPercent.toInt()}%" } ?: "—",
-                            tone = if (lvefAlert) CardioStatusTone.CRITICAL else CardioStatusTone.NEUTRAL
-                        )
-                        CardioMetricBadge(
-                            modifier = Modifier.weight(1f),
-                            label = "Tropo",
-                            value = latestLab?.hsTroponinNgL?.let { "${it.toInt()}" } ?: "—",
-                            tone = if (tropoAlert) CardioStatusTone.CRITICAL else CardioStatusTone.NEUTRAL
-                        )
-                        CardioMetricBadge(
-                            modifier = Modifier.weight(1f),
-                            label = "K+",
-                            value = latestLab?.potassiumMmolL?.toString() ?: "—",
-                            tone = if (isKAlert) CardioStatusTone.WARNING else CardioStatusTone.NEUTRAL
-                        )
-                        CardioMetricBadge(
-                            modifier = Modifier.weight(1f),
-                            label = "DFGe",
-                            value = latestLab?.calculatedEgfrMlMin?.let { "${it.toInt()}" } ?: "—",
-                            tone = if (egfrAlert) CardioStatusTone.WARNING else CardioStatusTone.NEUTRAL
-                        )
-                    }
-
-                    if (!patient.isDischarged && (urgentTodoCount > 0 || graceResult.totalPoints > 140 || isKAlert)) {
-                        Spacer(Modifier.height(10.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (urgentTodoCount > 0) {
-                                CardioStatusPill(
-                                    text = "⚠ $urgentTodoCount consigne(s) urgente(s)",
-                                    tone = CardioStatusTone.CRITICAL,
-                                    leadingDot = false
-                                )
-                            }
-                            if (isKAlert) {
-                                CardioStatusPill(
-                                    text = latestLab?.potassiumAlertState?.label ?: "Alerte K+",
-                                    tone = CardioStatusTone.WARNING,
-                                    leadingDot = false
-                                )
-                            }
-                            if (graceResult.totalPoints > 140) {
-                                CardioStatusPill(
-                                    text = "GRACE haut risque (${graceResult.totalPoints})",
-                                    tone = CardioStatusTone.CRITICAL,
-                                    leadingDot = false
-                                )
-                            }
-                        }
-                    }
-                }
-
-                HorizontalDivider(color = cardioColors.cardBorder)
-
-                // Always-visible action buttons
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                        Icon(
-                            Icons.Default.Edit,
-                            contentDescription = null,
-                            tint = colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text("Modifier", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorScheme.onSurfaceVariant)
-                    }
-                    TextButton(onClick = onTransferToAmbulatory, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                        Icon(
-                            Icons.Default.Favorite,
-                            contentDescription = null,
-                            tint = colorScheme.secondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text("Ambulatoire", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colorScheme.secondary)
-                    }
-                    TextButton(onClick = onToggleDischarge, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                        Icon(
-                            if (patient.isDischarged) Icons.Default.Replay else Icons.Default.ExitToApp,
-                            contentDescription = null,
-                            tint = colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text(
-                            if (patient.isDischarged) "Réadmettre" else "Sortie",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = colorScheme.primary
-                        )
-                    }
-                    TextButton(onClick = onDelete, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)) {
-                        Icon(
-                            Icons.Default.Delete,
-                            contentDescription = null,
-                            tint = cardioColors.critical,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(3.dp))
-                        Text("Supprimer", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = cardioColors.critical)
-                    }
-                }
-            }
-        }
-    }
 }

@@ -160,6 +160,7 @@ fun CardioWardRootApp(
     var activeProtocolSection by remember { mutableStateOf<ClinicalProtocolSection?>(null) }
     var isGeneralRoundNotesOpen by remember { mutableStateOf(false) }
     var isAmbulatoryScreenOpen by remember { mutableStateOf(false) }
+    var patientDetailInitialTab by remember { mutableStateOf(0) }
 
     var isGeminiExtractorOpen by remember {
         mutableStateOf(!initialSharedText.isNullOrBlank() || initialSharedPhotos.isNotEmpty())
@@ -333,7 +334,8 @@ fun CardioWardRootApp(
                         chart = currentChart,
                         actions = actions,
                         message = wardState.lastExportMessage,
-                        onDismissMessage = viewModel::dismissExportMessage
+                        onDismissMessage = viewModel::dismissExportMessage,
+                        initialTab = patientDetailInitialTab
                     )
                 }
             }
@@ -345,7 +347,17 @@ fun CardioWardRootApp(
                     onDiagnosisFilterSelected = viewModel::onDiagnosisFilterSelected,
                     onPhysicianFilterSelected = viewModel::onPhysicianFilterSelected,
                     onShowDischargedToggled = viewModel::onShowDischargedToggled,
-                    onSelectPatient = { viewModel.selectPatient(it) },
+                    onSelectPatient = {
+                        patientDetailInitialTab = 0
+                        viewModel.selectPatient(it)
+                    },
+                    onSelectPatientTab = { patientId, tabIndex ->
+                        patientDetailInitialTab = tabIndex
+                        viewModel.selectPatient(patientId)
+                    },
+                    onExportPdf = { chart ->
+                        viewModel.exportPatientDischargePdf(chart)
+                    },
                     onAddNewPatient = { isAdmittingPatient = true },
                     onEditPatient = { patientBeingEditedFromWard = it },
                     onDeletePatient = { viewModel.deletePatient(it) },
