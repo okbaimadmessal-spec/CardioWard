@@ -1,0 +1,903 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "f169059b7e50ea3cb19b335305d785f3",
+    "entities": [
+      {
+        "tableName": "patients",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`patientId` TEXT NOT NULL, `nameOrInitials` TEXT NOT NULL, `age` INTEGER NOT NULL, `sex` TEXT NOT NULL, `weightKg` REAL NOT NULL, `contactNextOfKin` TEXT NOT NULL, `roomNumber` TEXT NOT NULL, `bedNumber` TEXT NOT NULL, `admissionEpochMillis` INTEGER NOT NULL, `expectedDischargeEpochMillis` INTEGER, `attendingPhysician` TEXT NOT NULL, `status` TEXT NOT NULL, `primaryDiagnoses` TEXT NOT NULL, `comorbidities` TEXT NOT NULL, `baselineCkdStage` INTEGER NOT NULL, `symptomOnsetEpochMillis` INTEGER, `chestPainCharacteristics` TEXT NOT NULL, `hpiNarrative` TEXT NOT NULL, `nyhaClass` TEXT NOT NULL, `ccsGrade` TEXT NOT NULL, `killipClass` TEXT NOT NULL, `forresterSubset` TEXT NOT NULL, `admissionHeartRateBpm` INTEGER NOT NULL, `admissionSystolicBpMmHg` INTEGER NOT NULL, `admissionDiastolicBpMmHg` INTEGER NOT NULL, `cardiacArrestAtAdmission` INTEGER NOT NULL, `stSegmentDeviationOnEcg` INTEGER NOT NULL, `attachments` TEXT NOT NULL, `isDischarged` INTEGER NOT NULL, `customStatusLabel` TEXT NOT NULL, `customDiagnoses` TEXT NOT NULL, `customComorbidities` TEXT NOT NULL, `customFunctionalNote` TEXT NOT NULL, PRIMARY KEY(`patientId`))",
+        "fields": [
+          {
+            "fieldPath": "patientId",
+            "columnName": "patientId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nameOrInitials",
+            "columnName": "nameOrInitials",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "age",
+            "columnName": "age",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sex",
+            "columnName": "sex",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "weightKg",
+            "columnName": "weightKg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contactNextOfKin",
+            "columnName": "contactNextOfKin",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roomNumber",
+            "columnName": "roomNumber",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bedNumber",
+            "columnName": "bedNumber",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "admissionEpochMillis",
+            "columnName": "admissionEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expectedDischargeEpochMillis",
+            "columnName": "expectedDischargeEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "attendingPhysician",
+            "columnName": "attendingPhysician",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "primaryDiagnoses",
+            "columnName": "primaryDiagnoses",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "comorbidities",
+            "columnName": "comorbidities",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baselineCkdStage",
+            "columnName": "baselineCkdStage",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "symptomOnsetEpochMillis",
+            "columnName": "symptomOnsetEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "chestPainCharacteristics",
+            "columnName": "chestPainCharacteristics",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hpiNarrative",
+            "columnName": "hpiNarrative",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nyhaClass",
+            "columnName": "nyhaClass",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ccsGrade",
+            "columnName": "ccsGrade",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "killipClass",
+            "columnName": "killipClass",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "forresterSubset",
+            "columnName": "forresterSubset",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "admissionHeartRateBpm",
+            "columnName": "admissionHeartRateBpm",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "admissionSystolicBpMmHg",
+            "columnName": "admissionSystolicBpMmHg",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "admissionDiastolicBpMmHg",
+            "columnName": "admissionDiastolicBpMmHg",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cardiacArrestAtAdmission",
+            "columnName": "cardiacArrestAtAdmission",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stSegmentDeviationOnEcg",
+            "columnName": "stSegmentDeviationOnEcg",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "attachments",
+            "columnName": "attachments",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isDischarged",
+            "columnName": "isDischarged",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customStatusLabel",
+            "columnName": "customStatusLabel",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customDiagnoses",
+            "columnName": "customDiagnoses",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customComorbidities",
+            "columnName": "customComorbidities",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customFunctionalNote",
+            "columnName": "customFunctionalNote",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "patientId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_patients_roomNumber_bedNumber",
+            "unique": false,
+            "columnNames": [
+              "roomNumber",
+              "bedNumber"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_patients_roomNumber_bedNumber` ON `${TABLE_NAME}` (`roomNumber`, `bedNumber`)"
+          },
+          {
+            "name": "index_patients_attendingPhysician",
+            "unique": false,
+            "columnNames": [
+              "attendingPhysician"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_patients_attendingPhysician` ON `${TABLE_NAME}` (`attendingPhysician`)"
+          },
+          {
+            "name": "index_patients_status",
+            "unique": false,
+            "columnNames": [
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_patients_status` ON `${TABLE_NAME}` (`status`)"
+          },
+          {
+            "name": "index_patients_nameOrInitials",
+            "unique": false,
+            "columnNames": [
+              "nameOrInitials"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_patients_nameOrInitials` ON `${TABLE_NAME}` (`nameOrInitials`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "lab_results",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`labId` TEXT NOT NULL, `patientId` TEXT NOT NULL, `collectedAtEpochMillis` INTEGER NOT NULL, `hsTroponinNgL` REAL, `ntProBnpPgMl` REAL, `bnpPgMl` REAL, `ckMbNgMl` REAL, `serumCreatinineMgDl` REAL, `calculatedEgfrMlMin` REAL, `bunMgDl` REAL, `potassiumMmolL` REAL, `sodiumMmolL` REAL, `magnesiumMgDl` REAL, `calciumMgDl` REAL, `inr` REAL, `ptSeconds` REAL, `apttSeconds` REAL, `plateletsKUl` REAL, `dDimerNgMl` REAL, `fastingGlucoseMgDl` REAL, `hba1cPercent` REAL, `ldlCholesterolMgDl` REAL, `hdlCholesterolMgDl` REAL, `triglyceridesMgDl` REAL, `astUL` REAL, `altUL` REAL, `totalBilirubinMgDl` REAL, `hemoglobinGDl` REAL, `hematocritPercent` REAL, `wbcKUl` REAL, `crpMgL` REAL, `esrMmHr` REAL, PRIMARY KEY(`labId`), FOREIGN KEY(`patientId`) REFERENCES `patients`(`patientId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "labId",
+            "columnName": "labId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patientId",
+            "columnName": "patientId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "collectedAtEpochMillis",
+            "columnName": "collectedAtEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hsTroponinNgL",
+            "columnName": "hsTroponinNgL",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ntProBnpPgMl",
+            "columnName": "ntProBnpPgMl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "bnpPgMl",
+            "columnName": "bnpPgMl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ckMbNgMl",
+            "columnName": "ckMbNgMl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "serumCreatinineMgDl",
+            "columnName": "serumCreatinineMgDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "calculatedEgfrMlMin",
+            "columnName": "calculatedEgfrMlMin",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "bunMgDl",
+            "columnName": "bunMgDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "potassiumMmolL",
+            "columnName": "potassiumMmolL",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "sodiumMmolL",
+            "columnName": "sodiumMmolL",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "magnesiumMgDl",
+            "columnName": "magnesiumMgDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "calciumMgDl",
+            "columnName": "calciumMgDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "inr",
+            "columnName": "inr",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ptSeconds",
+            "columnName": "ptSeconds",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "apttSeconds",
+            "columnName": "apttSeconds",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "plateletsKUl",
+            "columnName": "plateletsKUl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "dDimerNgMl",
+            "columnName": "dDimerNgMl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "fastingGlucoseMgDl",
+            "columnName": "fastingGlucoseMgDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "hba1cPercent",
+            "columnName": "hba1cPercent",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ldlCholesterolMgDl",
+            "columnName": "ldlCholesterolMgDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "hdlCholesterolMgDl",
+            "columnName": "hdlCholesterolMgDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "triglyceridesMgDl",
+            "columnName": "triglyceridesMgDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "astUL",
+            "columnName": "astUL",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "altUL",
+            "columnName": "altUL",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "totalBilirubinMgDl",
+            "columnName": "totalBilirubinMgDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "hemoglobinGDl",
+            "columnName": "hemoglobinGDl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "hematocritPercent",
+            "columnName": "hematocritPercent",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "wbcKUl",
+            "columnName": "wbcKUl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "crpMgL",
+            "columnName": "crpMgL",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "esrMmHr",
+            "columnName": "esrMmHr",
+            "affinity": "REAL",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "labId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_lab_results_patientId_collectedAtEpochMillis",
+            "unique": false,
+            "columnNames": [
+              "patientId",
+              "collectedAtEpochMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_lab_results_patientId_collectedAtEpochMillis` ON `${TABLE_NAME}` (`patientId`, `collectedAtEpochMillis`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "patients",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "patientId"
+            ],
+            "referencedColumns": [
+              "patientId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "echo_reports",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`echoId` TEXT NOT NULL, `patientId` TEXT NOT NULL, `examDateEpochMillis` INTEGER NOT NULL, `modality` TEXT NOT NULL, `operatorName` TEXT NOT NULL, `acousticWindow` TEXT NOT NULL, `lveddMm` REAL NOT NULL, `lvesdMm` REAL NOT NULL, `ivsdMm` REAL NOT NULL, `lvpwdMm` REAL NOT NULL, `lvefPercent` REAL NOT NULL, `lvefMethod` TEXT NOT NULL, `regionalWallMotion` TEXT NOT NULL, `segment17PolarScores` TEXT NOT NULL, `eaRatio` REAL, `eePrimeSeptal` REAL, `eePrimeLateral` REAL, `eePrimeAverage` REAL, `laviMlM2` REAL, `decelerationTimeMs` INTEGER, `rvBasalDiameterMm` REAL, `tapseMm` REAL, `rvSPrimeCmS` REAL, `rvFacPercent` REAL, `trVmaxMs` REAL, `ivcDiameterMm` REAL, `ivcCollapsibilityGreater50` INTEGER NOT NULL, `estimatedRapMmHg` INTEGER, `estimatedPaspMmHg` REAL, `aorticStenosis` TEXT NOT NULL, `aorticRegurgitation` TEXT NOT NULL, `meanAorticGradientMmHg` REAL, `aorticValveAreaCm2` REAL, `mitralStenosis` TEXT NOT NULL, `mitralRegurgitation` TEXT NOT NULL, `mitralEroaCm2` REAL, `mitralRegurgitantVolumeMl` REAL, `tricuspidRegurgitation` TEXT NOT NULL, `pulmonaryRegurgitation` TEXT NOT NULL, `pericardialEffusionSizeMm` REAL NOT NULL, `tamponadePhysiologyPresent` INTEGER NOT NULL, `intracardiacThrombusDetected` INTEGER NOT NULL, `vegetationDetected` INTEGER NOT NULL, `spontaneousEchoContrast` INTEGER NOT NULL, `summaryConclusion` TEXT NOT NULL, `customFindings` TEXT NOT NULL, PRIMARY KEY(`echoId`), FOREIGN KEY(`patientId`) REFERENCES `patients`(`patientId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "echoId",
+            "columnName": "echoId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patientId",
+            "columnName": "patientId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "examDateEpochMillis",
+            "columnName": "examDateEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "modality",
+            "columnName": "modality",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "operatorName",
+            "columnName": "operatorName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "acousticWindow",
+            "columnName": "acousticWindow",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lveddMm",
+            "columnName": "lveddMm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lvesdMm",
+            "columnName": "lvesdMm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ivsdMm",
+            "columnName": "ivsdMm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lvpwdMm",
+            "columnName": "lvpwdMm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lvefPercent",
+            "columnName": "lvefPercent",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lvefMethod",
+            "columnName": "lvefMethod",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "regionalWallMotion",
+            "columnName": "regionalWallMotion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "segment17PolarScores",
+            "columnName": "segment17PolarScores",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eaRatio",
+            "columnName": "eaRatio",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "eePrimeSeptal",
+            "columnName": "eePrimeSeptal",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "eePrimeLateral",
+            "columnName": "eePrimeLateral",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "eePrimeAverage",
+            "columnName": "eePrimeAverage",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "laviMlM2",
+            "columnName": "laviMlM2",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "decelerationTimeMs",
+            "columnName": "decelerationTimeMs",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "rvBasalDiameterMm",
+            "columnName": "rvBasalDiameterMm",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "tapseMm",
+            "columnName": "tapseMm",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "rvSPrimeCmS",
+            "columnName": "rvSPrimeCmS",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "rvFacPercent",
+            "columnName": "rvFacPercent",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "trVmaxMs",
+            "columnName": "trVmaxMs",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ivcDiameterMm",
+            "columnName": "ivcDiameterMm",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ivcCollapsibilityGreater50",
+            "columnName": "ivcCollapsibilityGreater50",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "estimatedRapMmHg",
+            "columnName": "estimatedRapMmHg",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "estimatedPaspMmHg",
+            "columnName": "estimatedPaspMmHg",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "aorticStenosis",
+            "columnName": "aorticStenosis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aorticRegurgitation",
+            "columnName": "aorticRegurgitation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanAorticGradientMmHg",
+            "columnName": "meanAorticGradientMmHg",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "aorticValveAreaCm2",
+            "columnName": "aorticValveAreaCm2",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "mitralStenosis",
+            "columnName": "mitralStenosis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mitralRegurgitation",
+            "columnName": "mitralRegurgitation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mitralEroaCm2",
+            "columnName": "mitralEroaCm2",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "mitralRegurgitantVolumeMl",
+            "columnName": "mitralRegurgitantVolumeMl",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "tricuspidRegurgitation",
+            "columnName": "tricuspidRegurgitation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pulmonaryRegurgitation",
+            "columnName": "pulmonaryRegurgitation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pericardialEffusionSizeMm",
+            "columnName": "pericardialEffusionSizeMm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tamponadePhysiologyPresent",
+            "columnName": "tamponadePhysiologyPresent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intracardiacThrombusDetected",
+            "columnName": "intracardiacThrombusDetected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vegetationDetected",
+            "columnName": "vegetationDetected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "spontaneousEchoContrast",
+            "columnName": "spontaneousEchoContrast",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "summaryConclusion",
+            "columnName": "summaryConclusion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customFindings",
+            "columnName": "customFindings",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "echoId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_echo_reports_patientId_examDateEpochMillis",
+            "unique": false,
+            "columnNames": [
+              "patientId",
+              "examDateEpochMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_echo_reports_patientId_examDateEpochMillis` ON `${TABLE_NAME}` (`patientId`, `examDateEpochMillis`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "patients",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "patientId"
+            ],
+            "referencedColumns": [
+              "patientId"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "clinical_notes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`noteId` TEXT NOT NULL, `patientId` TEXT NOT NULL, `timestampEpochMillis` INTEGER NOT NULL, `authorPhysician` TEXT NOT NULL, `subjective` TEXT NOT NULL, `objective` TEXT NOT NULL, `assessment` TEXT NOT NULL, `plan` TEXT NOT NULL, `handoffTodos` TEXT NOT NULL, `activeMedications` TEXT NOT NULL, PRIMARY KEY(`noteId`), FOREIGN KEY(`patientId`) REFERENCES `patients`(`patientId`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "noteId",
+            "columnName": "noteId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "patientId",
+            "columnName": "patientId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestampEpochMillis",
+            "columnName": "timestampEpochMillis",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "authorPhysician",
+            "columnName": "authorPhysician",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subjective",
+            "columnName": "subjective",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "objective",
+            "columnName": "objective",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assessment",
+            "columnName": "assessment",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "plan",
+            "columnName": "plan",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "handoffTodos",
+            "columnName": "handoffTodos",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "activeMedications",
+            "columnName": "activeMedications",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "noteId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_clinical_notes_patientId_timestampEpochMillis",
+            "unique": false,
+            "columnNames": [
+              "patientId",
+              "timestampEpochMillis"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_clinical_notes_patientId_timestampEpochMillis` ON `${TABLE_NAME}` (`patientId`, `timestampEpochMillis`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "patients",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "patientId"
+            ],
+            "referencedColumns": [
+              "patientId"
+            ]
+          }
+        ]
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f169059b7e50ea3cb19b335305d785f3')"
+    ]
+  }
+}

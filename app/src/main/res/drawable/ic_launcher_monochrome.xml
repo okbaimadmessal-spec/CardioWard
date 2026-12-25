@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Single-color heart silhouette with cut-out ECG QRS pulse for Android 13+ themed icons -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,77.5 C43,69.5 28.5,58.5 28.5,45.5 C28.5,36.5 34.5,31.5 41.5,31.5 C47.5,31.5 51.8,34.8 54,39.5 C56.2,34.8 60.5,31.5 66.5,31.5 C73.5,31.5 79.5,36.5 79.5,45.5 C79.5,58.5 65,69.5 54,77.5 Z M33.5,52.0 L41.8,52.0 L44.1,55.3 L49.0,40.2 C49.3,39.2 50.7,39.2 51.0,40.2 L57.2,61.6 L60.1,52.8 C60.3,52.3 60.8,52.0 61.4,52.0 L74.5,52.0 C75.3,52.0 75.3,55.0 74.5,55.0 L62.4,55.0 L58.6,66.2 C58.3,67.2 56.9,67.2 56.6,66.2 L50.1,44.4 L45.7,58.2 C45.4,59.1 44.2,59.3 43.6,58.5 L40.9,55.0 L33.5,55.0 C32.7,55.0 32.7,52.0 33.5,52.0 Z" />
+
+</vector>

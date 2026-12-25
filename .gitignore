@@ -1,0 +1,50 @@
+# Android / Gradle build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+bin/
+gen/
+out/
+release/
+build/
+app/build/
+.gradle/
+.kotlin/
+
+# Local IDE & environment files
+local.properties
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+captures/
+.externalNativeBuild/
+.cxx/
+*.log
+
+# Keystores, secrets & API keys
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+google-services.json
+secrets.properties
+.env
+.env.*
+
+# Patient data, local databases, sync exports & backups (NEVER COMMIT)
+cardioward_db.json
+*cardioward_backup*
+*.cwenc
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+exports/
+attachments/
+sync_exports/
+Discharge_*.pdf
